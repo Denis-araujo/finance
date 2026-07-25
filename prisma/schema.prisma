@@ -1,0 +1,310 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Auth.js ──────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  createdAt     DateTime  @default(now())
+
+  accounts       AuthAccount[]
+  sessions       Session[]
+  profile        UserProfile?
+  bankAccounts   Account[]
+  creditCards    CreditCard[]
+  categories     Category[]
+  transactions   Transaction[]
+  installments   Installment[]
+  budgets        Budget[]
+  goals          Goal[]
+  categoryRules  CategoryRule[]
+  imports        Import[]
+}
+
+/// Conta de provedor OAuth. Nome distinto de `Account` (conta bancária)
+/// para evitar a colisão de significado que o Auth.js introduz por padrão.
+model AuthAccount {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Perfil e onboarding ──────────────────────────────────────────────
+
+enum Objetivo {
+  ECONOMIZAR
+  ORGANIZAR
+  DIVIDAS
+  INVESTIR
+  CARTOES
+}
+
+model UserProfile {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  nome                String
+  pais                String
+  moedaBase           Currency
+  objetivo            Objetivo
+  recebeSalarioFixo   Boolean   @default(false)
+  salarioAproximado   Int?      // centavos
+  diaPagamento        String?   // "Dia 5", "Último dia útil"
+  onboardingConcluido Boolean   @default(false)
+  criadoEm            DateTime  @default(now())
+  atualizadoEm        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Domínio financeiro ───────────────────────────────────────────────
+
+enum Currency {
+  BRL
+  USD
+  EUR
+  GBP
+}
+
+enum TipoConta {
+  CORRENTE
+  POUPANCA
+  INVESTIMENTO
+  CARTEIRA
+}
+
+enum TipoTransacao {
+  RECEITA
+  DESPESA
+  TRANSFERENCIA
+}
+
+enum StatusTransacao {
+  CONFIRMADA
+  PENDENTE_REVISAO
+}
+
+enum OrigemTransacao {
+  MANUAL
+  IMPORTADA
+}
+
+enum StatusImport {
+  PROCESSANDO
+  AGUARDANDO_REVISAO
+  CONCLUIDA
+  FALHOU
+}
+
+model Account {
+  id           String    @id @default(cuid())
+  userId       String
+  nome         String
+  instituicao  String?
+  tipo         TipoConta
+  moeda        Currency
+  saldoAtual   Int       @default(0) // centavos
+  arquivada    Boolean   @default(false)
+  criadoEm     DateTime  @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creditCards  CreditCard[]
+  transactions Transaction[]
+
+  @@index([userId])
+}
+
+model CreditCard {
+  id             String   @id @default(cuid())
+  userId         String
+  accountId      String
+  nome           String
+  bandeira       String?
+  limite         Int      // centavos
+  diaFechamento  Int      // 1–31
+  diaVencimento  Int      // 1–31
+  arquivado      Boolean  @default(false)
+  criadoEm       DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  installments Installment[]
+
+  @@index([userId])
+  @@index([accountId])
+}
+
+model Category {
+  id       String        @id @default(cuid())
+  userId   String
+  nome     String
+  icone    String
+  cor      String
+  tipo     TipoTransacao
+  parentId String?
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent       Category?      @relation("Subcategorias", fields: [parentId], references: [id], onDelete: SetNull)
+  children     Category[]     @relation("Subcategorias")
+  transactions Transaction[]
+  budgets      Budget[]
+  rules        CategoryRule[]
+
+  @@index([userId])
+  @@index([parentId])
+}
+
+model Transaction {
+  id            String          @id @default(cuid())
+  userId        String
+  data          DateTime
+  valor         Int             // centavos, sempre positivo. O sinal vem do tipo.
+  descricao     String
+  tipo          TipoTransacao
+  status        StatusTransacao @default(CONFIRMADA)
+  origem        OrigemTransacao @default(MANUAL)
+  accountId     String?
+  creditCardId  String?
+  categoryId    String?
+  installmentId String?
+  importId      String?
+  /// Une as duas pontas de uma transferência. Ver decisão 5 da spec.
+  transferId    String?
+  criadoEm      DateTime        @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account?     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  creditCard  CreditCard?  @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  installment Installment? @relation(fields: [installmentId], references: [id], onDelete: Cascade)
+  import      Import?      @relation(fields: [importId], references: [id], onDelete: SetNull)
+
+  @@index([userId, data])
+  @@index([accountId])
+  @@index([creditCardId])
+  @@index([categoryId])
+  @@index([transferId])
+}
+
+model Installment {
+  id             String   @id @default(cuid())
+  userId         String
+  creditCardId   String
+  descricao      String
+  valorTotal     Int      // centavos
+  numeroParcelas Int
+  primeiraData   DateTime
+  criadoEm       DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creditCard   CreditCard    @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+  @@index([creditCardId])
+}
+
+model Budget {
+  id            String   @id @default(cuid())
+  userId        String
+  categoryId    String
+  valorMensal   Int      // centavos
+  mesReferencia DateTime // primeiro dia do mês
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, mesReferencia])
+  @@index([userId])
+}
+
+model Goal {
+  id         String    @id @default(cuid())
+  userId     String
+  nome       String
+  icone      String?
+  valorAlvo  Int       // centavos
+  valorAtual Int       @default(0)
+  prazo      DateTime?
+  concluida  Boolean   @default(false)
+  criadoEm   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model CategoryRule {
+  id              String   @id @default(cuid())
+  userId          String
+  padraoDescricao String
+  categoryId      String
+  ativa           Boolean  @default(true)
+  criadoEm        DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Import {
+  id              String       @id @default(cuid())
+  userId          String
+  nomeArquivo     String
+  formato         String       // "csv" | "ofx" | "pdf"
+  status          StatusImport @default(PROCESSANDO)
+  totalLinhas     Int          @default(0)
+  totalImportadas Int          @default(0)
+  totalRevisao    Int          @default(0)
+  erro            String?
+  criadoEm        DateTime     @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+}
