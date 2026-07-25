@@ -2116,6 +2116,12 @@ describe('ida e volta são simétricas', () => {
     for (const estado of [comSalario, semSalario]) {
       for (const passo of PASSOS) {
         if (passo === 'concluido') continue
+        // Pular passos invisíveis no cenário atual: proximoPasso/passoAnterior
+        // não têm memória — só reconstroem o vizinho visível mais próximo, e
+        // nunca devolvem um passo invisível como resultado. Testar a partir
+        // de um passo que o próprio estado torna invisível (ex: 'valor' com
+        // renda variável) testaria um domínio que o fluxo real nunca produz.
+        if ((passo === 'valor' || passo === 'pagamento') && !estado.recebeSalarioFixo) continue
         const avancou = proximoPasso(passo, estado)
         expect(passoAnterior(avancou, estado)).toBe(passo)
       }
