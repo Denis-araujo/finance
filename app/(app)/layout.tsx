@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
-import { onboardingConcluido } from '@/lib/db/profile'
+import { getProfile } from '@/lib/db/profile'
 import { Sidebar } from '@/components/layout/Sidebar'
 
 export default async function AppLayout({
@@ -13,13 +13,14 @@ export default async function AppLayout({
 
   // O middleware garante que há sessão, mas não consegue checar o
   // onboarding — ele roda no edge, sem Prisma.
-  if (!(await onboardingConcluido(sessao.user.id))) {
+  const perfil = await getProfile(sessao.user.id)
+  if (!perfil?.onboardingConcluido) {
     redirect('/boas-vindas')
   }
 
   return (
     <div className="flex h-screen w-full bg-canvas">
-      <Sidebar />
+      <Sidebar nomeUsuario={perfil.nome} subtitulo={sessao.user.email ?? ''} />
       <main className="h-screen flex-1 overflow-y-auto px-10 pt-7.5 pb-20">
         {children}
       </main>

@@ -2,42 +2,190 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { cn } from '@/lib/utils/cn'
 
 const ITEM =
-  'flex items-center gap-2.5 rounded-nav px-2.5 py-[9px] text-[13.5px] font-medium text-tab-idle-ink transition-all hover:bg-tab-idle hover:text-ink'
+  'flex items-center gap-2.75 rounded-nav border-l-[3px] border-l-transparent pl-[9px] pr-3 py-[9px] text-sm font-medium text-tab-idle-ink transition-all hover:bg-tab-idle hover:text-ink'
 const ITEM_ATIVO =
-  'bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent'
+  'border-l-accent bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent'
+const GRUPO_TITULO =
+  'px-3 pt-3.5 pb-1 text-[10.5px] font-bold tracking-[0.07em] text-ink-faint uppercase'
+
+const ICONE = 'shrink-0'
+
+function IconeDashboard() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <rect x="2" y="2" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="10" y="2" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="2" y="10" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="10" y="10" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  )
+}
+
+function IconeTransacoes() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M3 5H15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M3 9H12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M3 13H9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconeCartoes() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <rect x="2" y="4" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M2 8H16" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  )
+}
+
+function IconeContas() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path
+        d="M2 7L9 2L16 7"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="3" y="7" width="12" height="8" rx="1" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M6 10V13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M9 10V13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M12 10V13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconeMetas() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="9" cy="9" r="3.5" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="9" cy="9" r="0.8" fill="currentColor" />
+    </svg>
+  )
+}
+
+function IconeRelatorios() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M4 14V9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M9 14V4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M14 14V11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconeEcho() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path
+        d="M9 2L10.5 7.5L16 9L10.5 10.5L9 16L7.5 10.5L2 9L7.5 7.5L9 2Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function IconeImportacoes() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path
+        d="M4 11V14.5C4 15.05 4.45 15.5 5 15.5H13C13.55 15.5 14 15.05 14 14.5V11"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9 2.5V10.5M9 2.5L6 5.5M9 2.5L12 5.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function IconeConfiguracoes() {
+  return (
+    <svg className={ICONE} width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M2 5H14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="11" cy="5" r="1.8" fill="currentColor" />
+      <path d="M4 9H16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="7" cy="9" r="1.8" fill="currentColor" />
+      <path d="M2 13H14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="12" cy="13" r="1.8" fill="currentColor" />
+    </svg>
+  )
+}
+
+function ItemNav({
+  href,
+  label,
+  Icone,
+  ativo,
+}: {
+  href: string
+  label: string
+  Icone: () => React.JSX.Element
+  ativo: boolean
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={ativo ? 'page' : undefined}
+      className={cn(ITEM, ativo && ITEM_ATIVO)}
+    >
+      <Icone />
+      <span>{label}</span>
+    </Link>
+  )
+}
+
+const DASHBOARD = { href: '/dashboard', label: 'Dashboard', Icone: IconeDashboard }
 
 const GRUPOS = [
   {
     titulo: 'Financeiro',
     itens: [
-      { href: '/dashboard', label: 'Dashboard' },
-      { href: '/transacoes', label: 'Transações' },
-      { href: '/contas', label: 'Contas' },
-      { href: '/cartoes', label: 'Cartões' },
+      { href: '/transacoes', label: 'Transações', Icone: IconeTransacoes },
+      { href: '/cartoes', label: 'Cartões', Icone: IconeCartoes },
+      { href: '/contas', label: 'Contas', Icone: IconeContas },
     ],
   },
   {
     titulo: 'Planejamento',
     itens: [
-      { href: '/metas', label: 'Metas' },
-      { href: '/relatorios', label: 'Relatórios' },
+      { href: '/metas', label: 'Metas', Icone: IconeMetas },
+      { href: '/relatorios', label: 'Relatórios', Icone: IconeRelatorios },
+      { href: '/norte', label: 'Echo', Icone: IconeEcho },
     ],
   },
   {
     titulo: 'Dados',
-    itens: [
-      { href: '/importacoes', label: 'Importações' },
-      { href: '/norte', label: 'Norte' },
-    ],
+    itens: [{ href: '/importacoes', label: 'Importações', Icone: IconeImportacoes }],
   },
 ]
 
-export function Sidebar() {
+export function Sidebar({
+  nomeUsuario,
+  subtitulo,
+}: {
+  nomeUsuario: string
+  subtitulo: string
+}) {
   const pathname = usePathname()
+
+  const inicial = nomeUsuario.trim().charAt(0).toUpperCase() || '?'
 
   return (
     <aside className="flex h-screen w-62 min-w-62 flex-col justify-between overflow-y-auto border-r border-line-side bg-surface-side px-3.5 py-5 transition-colors">
@@ -56,34 +204,37 @@ export function Sidebar() {
           </div>
         </div>
 
-        {GRUPOS.map((grupo) => (
-          <div key={grupo.titulo} className="flex flex-col gap-0.5">
-            <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-[0.09em] text-ink-faint uppercase">
-              {grupo.titulo}
+        <nav className="flex flex-col gap-0.5">
+          <ItemNav {...DASHBOARD} ativo={pathname === DASHBOARD.href} />
+
+          {GRUPOS.map((grupo) => (
+            <div key={grupo.titulo} className="flex flex-col gap-0.5">
+              <div className={GRUPO_TITULO}>{grupo.titulo}</div>
+              {grupo.itens.map((item) => (
+                <ItemNav key={item.href} {...item} ativo={pathname === item.href} />
+              ))}
             </div>
-            {grupo.itens.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={pathname === item.href ? 'page' : undefined}
-                className={cn(ITEM, pathname === item.href && ITEM_ATIVO)}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-        ))}
+          ))}
+        </nav>
       </div>
 
-      <div className="flex items-center justify-between border-t border-line-side p-2 pt-4">
-        <Link
+      <div className="flex flex-col gap-0.5">
+        <ItemNav
           href="/configuracoes"
-          aria-current={pathname === '/configuracoes' ? 'page' : undefined}
-          className={cn(ITEM, pathname === '/configuracoes' && ITEM_ATIVO)}
-        >
-          Configurações
-        </Link>
-        <ThemeToggle />
+          label="Configurações"
+          Icone={IconeConfiguracoes}
+          ativo={pathname === '/configuracoes'}
+        />
+
+        <div className="mt-2.5 flex items-center gap-2.5 border-t border-line-side p-2 pt-4">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent">
+            {inicial}
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-semibold text-ink">{nomeUsuario}</div>
+            <div className="truncate text-xs text-ink-soft">{subtitulo}</div>
+          </div>
+        </div>
       </div>
     </aside>
   )

@@ -14,11 +14,3 @@ export function upsertProfile(userId: string, data: CamposPerfil) {
     update: data,
   })
 }
-
-export async function onboardingConcluido(userId: string): Promise<boolean> {
-  const profile = await prisma.userProfile.findUnique({
-    where: { userId },
-    select: { onboardingConcluido: true },
-  })
-  return profile?.onboardingConcluido ?? false
-}
