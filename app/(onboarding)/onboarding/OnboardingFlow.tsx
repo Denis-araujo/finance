@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   proximoPasso, passoAnterior, indiceDoPasso, PASSOS,
@@ -49,6 +49,20 @@ export function OnboardingFlow() {
   const [pendente, startTransition] = useTransition()
   const router = useRouter()
 
+  /**
+   * Guarda o id do timer de auto-avanço pendente (seleções em grade e
+   * seleção de salário). Sem isso, um clique em "← Voltar" antes dos 300ms
+   * não cancela o timer — ele dispara depois e empurra o usuário de volta
+   * para frente, sobrescrevendo a navegação manual.
+   */
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
+
   const contexto = { recebeSalarioFixo: estado.recebeSalarioFixo ?? false }
 
   function avancar(de: PassoOnboarding = passo) {
@@ -56,6 +70,10 @@ export function OnboardingFlow() {
   }
 
   function voltar() {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
     setPasso(passoAnterior(passo, contexto))
   }
 
@@ -66,12 +84,16 @@ export function OnboardingFlow() {
    */
   function selecionarEAvancar(mudanca: Partial<Estado>) {
     setEstado((s) => ({ ...s, ...mudanca }))
-    setTimeout(() => avancar(), 300)
+    timeoutRef.current = setTimeout(() => {
+      timeoutRef.current = null
+      avancar()
+    }, 300)
   }
 
   function selecionarSalario(recebe: boolean) {
     setEstado((s) => ({ ...s, recebeSalarioFixo: recebe }))
-    setTimeout(() => {
+    timeoutRef.current = setTimeout(() => {
+      timeoutRef.current = null
       setPasso(proximoPasso('salario', { recebeSalarioFixo: recebe }))
     }, 300)
   }
