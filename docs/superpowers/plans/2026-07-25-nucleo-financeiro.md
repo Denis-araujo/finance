@@ -97,6 +97,8 @@ export function listAccounts(userId: string): Promise<ContaComCartoes[]> {
 import type { Category } from '@prisma/client'
 import { prisma } from './client'
 
+export type { Category }
+
 export function listCategories(userId: string): Promise<Category[]> {
   return prisma.category.findMany({
     where: { userId },
@@ -132,20 +134,51 @@ type NovaTransacao = Pick<
   'userId' | 'descricao' | 'valor' | 'data' | 'tipo' | 'categoryId' | 'accountId' | 'creditCardId'
 >
 
-export function createTransaction(data: NovaTransacao) {
+/**
+ * `accountId`/`creditCardId`/`categoryId` vêm do chamador — sem checar que
+ * pertencem a `userId`, um usuário autenticado poderia, chamando a Server
+ * Action direto (fora da UI), vincular a própria transação a uma conta ou
+ * categoria de outro usuário e enxergar os dados dela (nome, cor,
+ * instituição) através da própria listagem. `count` em vez de `findFirst`
+ * porque só o pertencimento importa aqui, não o registro em si.
+ */
+export async function createTransaction(data: NovaTransacao) {
+  if (data.categoryId) {
+    const categoria = await prisma.category.count({
+      where: { id: data.categoryId, userId: data.userId },
+    })
+    if (categoria === 0) throw new Error('Categoria não encontrada.')
+  }
+  if (data.accountId) {
+    const conta = await prisma.account.count({
+      where: { id: data.accountId, userId: data.userId },
+    })
+    if (conta === 0) throw new Error('Conta não encontrada.')
+  }
+  if (data.creditCardId) {
+    const cartao = await prisma.creditCard.count({
+      where: { id: data.creditCardId, userId: data.userId },
+    })
+    if (cartao === 0) throw new Error('Cartão não encontrado.')
+  }
+
   return prisma.transaction.create({ data })
 }
 
 /**
  * `updateMany` com `id` e `userId` no where, não `update` por `id` sozinho —
  * garante que um usuário não recategorize a transação de outro só porque
- * adivinhou o id.
+ * adivinhou o id. A checagem de posse da categoria é a mesma razão de
+ * `createTransaction`.
  */
 export async function recategorize(
   id: string,
   userId: string,
   categoryId: string,
 ): Promise<boolean> {
+  const categoria = await prisma.category.count({ where: { id: categoryId, userId } })
+  if (categoria === 0) return false
+
   const resultado = await prisma.transaction.updateMany({
     where: { id, userId },
     data: { categoryId },
@@ -405,9 +438,13 @@ export function computeTotals(transacoes: Pick<TransacaoFiltravel, 'valor' | 'ti
   return { totalIn, totalOut, net: totalIn - totalOut }
 }
 
+// Getters UTC pelo mesmo motivo de inicioDoDia logo abaixo: data e
+// referencia chegam como meia-noite UTC, e getters locais deslocariam o
+// mês em fusos negativos como o do Brasil bem no primeiro dia do mês.
 export function isSameMonth(data: Date, referencia: Date): boolean {
   return (
-    data.getFullYear() === referencia.getFullYear() && data.getMonth() === referencia.getMonth()
+    data.getUTCFullYear() === referencia.getUTCFullYear() &&
+    data.getUTCMonth() === referencia.getUTCMonth()
   )
 }
 
@@ -932,6 +969,13 @@ describe('criarTransacao', () => {
     const args = vi.mocked(createTransaction).mock.calls[0][0]
     expect(args.userId).toBe('u1')
   })
+
+  it('repassa o erro quando createTransaction rejeita categoria/conta/cartão que não pertencem ao usuário', async () => {
+    vi.mocked(createTransaction).mockRejectedValue(new Error('Categoria não encontrada.'))
+
+    const resultado = await criarTransacao(dadosValidos)
+    expect(resultado).toEqual({ ok: false, error: 'Categoria não encontrada.' })
+  })
 })
 
 describe('recategorizarTransacao', () => {
@@ -948,11 +992,11 @@ describe('recategorizarTransacao', () => {
     expect(recategorize).not.toHaveBeenCalled()
   })
 
-  it('retorna erro quando a transação não é encontrada', async () => {
+  it('retorna erro quando a transação não é encontrada ou a categoria não pertence ao usuário', async () => {
     vi.mocked(recategorize).mockResolvedValue(false)
 
     const resultado = await recategorizarTransacao('tx-inexistente', 'cat-1')
-    expect(resultado).toEqual({ ok: false, error: 'Transação não encontrada.' })
+    expect(resultado).toEqual({ ok: false, error: 'Não foi possível recategorizar.' })
   })
 
   it('recategoriza com sucesso', async () => {
@@ -1020,16 +1064,24 @@ export async function criarTransacao(dados: DadosNovaTransacao): Promise<Resulta
     return { ok: false, error: 'Valor inválido.' }
   }
 
-  await createTransaction({
-    userId: sessao.user.id,
-    descricao: d.descricao.trim(),
-    valor,
-    data: new Date(d.data),
-    tipo: d.tipo,
-    categoryId: d.tipo === 'DESPESA' ? d.categoryId : null,
-    accountId: d.accountId,
-    creditCardId: d.creditCardId,
-  })
+  try {
+    await createTransaction({
+      userId: sessao.user.id,
+      descricao: d.descricao.trim(),
+      valor,
+      data: new Date(d.data),
+      tipo: d.tipo,
+      categoryId: d.tipo === 'DESPESA' ? d.categoryId : null,
+      accountId: d.accountId,
+      creditCardId: d.creditCardId,
+    })
+  } catch (erro) {
+    // createTransaction lança quando categoryId/accountId/creditCardId não
+    // pertencem ao usuário — só alcançável chamando a Action fora da UI,
+    // já que a UI só oferece as próprias contas/categorias do usuário.
+    const mensagem = erro instanceof Error ? erro.message : 'Não foi possível criar a transação.'
+    return { ok: false, error: mensagem }
+  }
 
   revalidatePath('/transacoes')
   return { ok: true }
@@ -1046,7 +1098,11 @@ export async function recategorizarTransacao(
 
   const atualizou = await recategorize(transactionId, sessao.user.id, categoryId)
   if (!atualizou) {
-    return { ok: false, error: 'Transação não encontrada.' }
+    // Cobre tanto "transação não é sua" quanto "categoria não é sua" — as
+    // duas colapsam no mesmo `false` de `recategorize`, e do ponto de vista
+    // do usuário legítimo (que só vê suas próprias transações e categorias
+    // na UI) o resultado prático é o mesmo: a ação não é permitida.
+    return { ok: false, error: 'Não foi possível recategorizar.' }
   }
 
   revalidatePath('/transacoes')
