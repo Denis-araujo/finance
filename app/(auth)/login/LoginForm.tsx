@@ -115,6 +115,7 @@ export function LoginForm() {
           <Input
             type="email"
             name="email"
+            label="E-mail"
             placeholder="seu@email.com"
             autoComplete="email"
             required
@@ -122,6 +123,7 @@ export function LoginForm() {
           <Input
             type="password"
             name="password"
+            label="Senha"
             placeholder="Senha"
             autoComplete={isSignup ? 'new-password' : 'current-password'}
             required

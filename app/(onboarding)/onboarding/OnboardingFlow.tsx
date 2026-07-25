@@ -83,6 +83,7 @@ export function OnboardingFlow() {
    * do design.
    */
   function selecionarEAvancar(mudanca: Partial<Estado>) {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
     setEstado((s) => ({ ...s, ...mudanca }))
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = null
@@ -91,6 +92,7 @@ export function OnboardingFlow() {
   }
 
   function selecionarSalario(recebe: boolean) {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
     setEstado((s) => ({ ...s, recebeSalarioFixo: recebe }))
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = null
