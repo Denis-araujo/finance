@@ -1,17 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/db/client', () => ({
-  prisma: {
-    user: {
-      findUnique: vi.fn(),
-      create: vi.fn(),
-    },
-  },
+vi.mock('@/lib/db/user', () => ({
+  findUserByEmail: vi.fn(),
+  createUser: vi.fn(),
 }))
 
 vi.mock('@/lib/auth', () => ({ signIn: vi.fn() }))
 
-import { prisma } from '@/lib/db/client'
+import { findUserByEmail, createUser } from '@/lib/db/user'
 import { cadastrar } from './actions'
 
 function form(email: string, password: string) {
@@ -38,25 +34,25 @@ describe('cadastrar', () => {
   })
 
   it('rejeita e-mail já cadastrado', async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'u1' } as never)
+    vi.mocked(findUserByEmail).mockResolvedValue({ id: 'u1' } as never)
 
     const resultado = await cadastrar(form('a@b.com', 'senha12345'))
     expect(resultado).toEqual({
       ok: false,
       error: 'Este e-mail já está cadastrado.',
     })
-    expect(prisma.user.create).not.toHaveBeenCalled()
+    expect(createUser).not.toHaveBeenCalled()
   })
 
   it('cria o usuário com a senha em hash, nunca em texto puro', async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
-    vi.mocked(prisma.user.create).mockResolvedValue({ id: 'u1' } as never)
+    vi.mocked(findUserByEmail).mockResolvedValue(null)
+    vi.mocked(createUser).mockResolvedValue({ id: 'u1' } as never)
 
     const resultado = await cadastrar(form('a@b.com', 'senha12345'))
 
     expect(resultado).toEqual({ ok: true })
-    const argumentos = vi.mocked(prisma.user.create).mock.calls[0][0]
-    expect(argumentos.data.passwordHash).toBeTruthy()
-    expect(argumentos.data.passwordHash).not.toBe('senha12345')
+    const argumentos = vi.mocked(createUser).mock.calls[0][0]
+    expect(argumentos.passwordHash).toBeTruthy()
+    expect(argumentos.passwordHash).not.toBe('senha12345')
   })
 })

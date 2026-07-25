@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/db/client', () => ({
-  prisma: { userProfile: { upsert: vi.fn() } },
+vi.mock('@/lib/db/profile', () => ({
+  upsertProfile: vi.fn(),
 }))
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
-import { prisma } from '@/lib/db/client'
+import { upsertProfile } from '@/lib/db/profile'
 import { auth } from '@/lib/auth'
 import { salvarPerfil } from './actions'
 
@@ -31,7 +31,7 @@ describe('salvarPerfil', () => {
 
     const resultado = await salvarPerfil(dadosValidos)
     expect(resultado).toEqual({ ok: false, error: 'Sessão expirada.' })
-    expect(prisma.userProfile.upsert).not.toHaveBeenCalled()
+    expect(upsertProfile).not.toHaveBeenCalled()
   })
 
   it('recusa nome vazio', async () => {
@@ -42,8 +42,8 @@ describe('salvarPerfil', () => {
   it('converte o salário para centavos', async () => {
     await salvarPerfil(dadosValidos)
 
-    const args = vi.mocked(prisma.userProfile.upsert).mock.calls[0][0]
-    expect(args.create.salarioAproximado).toBe(500000)
+    const args = vi.mocked(upsertProfile).mock.calls[0][1]
+    expect(args.salarioAproximado).toBe(500000)
   })
 
   it('grava salário nulo quando a renda é variável', async () => {
@@ -54,15 +54,15 @@ describe('salvarPerfil', () => {
       diaPagamento: '',
     })
 
-    const args = vi.mocked(prisma.userProfile.upsert).mock.calls[0][0]
-    expect(args.create.salarioAproximado).toBeNull()
-    expect(args.create.diaPagamento).toBeNull()
+    const args = vi.mocked(upsertProfile).mock.calls[0][1]
+    expect(args.salarioAproximado).toBeNull()
+    expect(args.diaPagamento).toBeNull()
   })
 
   it('marca o onboarding como concluído', async () => {
     await salvarPerfil(dadosValidos)
 
-    const args = vi.mocked(prisma.userProfile.upsert).mock.calls[0][0]
-    expect(args.create.onboardingConcluido).toBe(true)
+    const args = vi.mocked(upsertProfile).mock.calls[0][1]
+    expect(args.onboardingConcluido).toBe(true)
   })
 })

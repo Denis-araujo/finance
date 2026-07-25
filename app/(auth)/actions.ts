@@ -2,7 +2,7 @@
 
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { prisma } from '@/lib/db/client'
+import { findUserByEmail, createUser } from '@/lib/db/user'
 
 export type Resultado = { ok: true } | { ok: false; error: string }
 
@@ -25,14 +25,12 @@ export async function cadastrar(formData: FormData): Promise<Resultado> {
 
   const { email, password } = parsed.data
 
-  const existente = await prisma.user.findUnique({ where: { email } })
+  const existente = await findUserByEmail(email)
   if (existente) {
     return { ok: false, error: 'Este e-mail já está cadastrado.' }
   }
 
-  await prisma.user.create({
-    data: { email, passwordHash: await bcrypt.hash(password, 12) },
-  })
+  await createUser({ email, passwordHash: await bcrypt.hash(password, 12) })
 
   return { ok: true }
 }

@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
-import { prisma } from '@/lib/db/client'
+import { upsertProfile } from '@/lib/db/profile'
 import { auth } from '@/lib/auth'
 import { parseMoney } from '@/lib/finance/money'
 
@@ -51,11 +51,7 @@ export async function salvarPerfil(dados: DadosOnboarding): Promise<Resultado> {
     onboardingConcluido: true,
   }
 
-  await prisma.userProfile.upsert({
-    where: { userId: sessao.user.id },
-    create: { userId: sessao.user.id, ...campos },
-    update: campos,
-  })
+  await upsertProfile(sessao.user.id, campos)
 
   revalidatePath('/dashboard')
   return { ok: true }
