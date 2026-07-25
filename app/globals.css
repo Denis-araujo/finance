@@ -1,26 +1,116 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+
+  /* Superfícies e texto — valores do tema claro. */
+  --color-canvas: oklch(97.6% 0.005 250);
+  --color-surface: oklch(100% 0 0);
+  --color-surface-side: oklch(100% 0 0);
+  --color-ink: oklch(20% 0.02 260);
+  --color-ink-strong: oklch(14% 0.02 260);
+  --color-ink-soft: oklch(48% 0.015 260);
+  --color-ink-faint: oklch(46% 0.015 260);
+  --color-line: oklch(93% 0.005 250);
+  --color-line-side: oklch(92% 0.006 250);
+  --color-field: oklch(97.5% 0.004 250);
+  --color-field-line: oklch(90% 0.006 260);
+
+  /* Marca e semântica. */
+  --color-accent: oklch(56% 0.16 275);
+  --color-accent-hover: oklch(48% 0.17 275);
+  --color-accent-soft: oklch(56% 0.16 275 / 8%);
+  --color-success: oklch(60% 0.13 155);
+  --color-danger: oklch(58% 0.16 25);
+  --color-warning: oklch(50% 0.13 70);
+
+  --color-tab-idle: oklch(96% 0.008 260);
+  --color-tab-idle-ink: oklch(42% 0.02 260);
+
+  --shadow-card: 0 1px 1px rgba(16,24,40,0.03), 0 4px 10px -4px rgba(16,24,40,0.06), 0 16px 32px -12px rgba(16,24,40,0.06);
+  --shadow-hero: 0 1px 1px rgba(16,24,40,0.03), 0 4px 12px -4px rgba(16,24,40,0.07), 0 18px 36px -14px rgba(16,24,40,0.07);
+  --shadow-accent: 0 1px 2px rgba(16,24,40,0.05), 0 6px 16px -4px oklch(56% 0.16 275 / 32%);
+
+  --radius-nav: 9px;
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-hero: 20px;
+
+  --animate-fade-up: fadeUp .5s ease both;
+  --animate-float-slow: floatSlow 4s ease-in-out infinite;
+  --animate-pop-in: popIn .4s cubic-bezier(.2, 1.4, .4, 1) both;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* Reatribui os mesmos tokens. Os utilitários já apontam para estas
+   variáveis, então todo o produto troca de tema sem variante `dark:`. */
+[data-theme='dark'] {
+  --color-canvas: oklch(19% 0.014 262);
+  --color-surface: oklch(22.5% 0.014 262);
+  --color-surface-side: oklch(15.5% 0.014 262);
+  --color-ink: oklch(95% 0.004 262);
+  --color-ink-strong: oklch(96% 0.004 262);
+  --color-ink-soft: oklch(66% 0.014 262);
+  --color-ink-faint: oklch(64% 0.014 262);
+  --color-line: oklch(30% 0.016 262);
+  --color-line-side: oklch(27% 0.016 262);
+  --color-field: oklch(23% 0.014 262);
+  --color-field-line: oklch(31% 0.016 262);
+
+  --color-accent: oklch(66% 0.17 275);
+  --color-accent-hover: oklch(70% 0.17 275);
+  --color-accent-soft: oklch(66% 0.17 275 / 14%);
+  --color-success: oklch(68% 0.15 155);
+  --color-danger: oklch(66% 0.18 25);
+  --color-warning: oklch(80% 0.13 70);
+
+  --color-tab-idle: oklch(28% 0.016 262);
+  --color-tab-idle-ink: oklch(72% 0.012 262);
+
+  --shadow-card: 0 1px 0 0 oklch(100% 0 0 / 6%) inset, 0 3px 8px -3px rgba(0,0,0,0.4), 0 20px 40px -16px rgba(0,0,0,0.55);
+  --shadow-hero: 0 1px 0 0 oklch(100% 0 0 / 6%) inset, 0 4px 10px -3px rgba(0,0,0,0.45), 0 24px 48px -18px rgba(0,0,0,0.6);
+  --shadow-accent: 0 1px 2px rgba(0,0,0,0.3), 0 6px 18px -4px oklch(60% 0.19 275 / 40%);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background .2s ease, color .2s ease;
   }
+
+  a { color: var(--color-accent); text-decoration: none; }
+  a:hover { color: var(--color-accent-hover); }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb {
+    background: oklch(60% 0.01 260 / 45%);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-track { background: transparent; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility gradiente-marca {
+  background-image: linear-gradient(155deg, oklch(56% 0.16 275), oklch(60% 0.13 155));
+}
+
+/* Fundo das telas de entrada — dois brilhos radiais sobre o canvas. */
+@utility fundo-aurora {
+  background-image:
+    radial-gradient(1200px 600px at 15% -10%, oklch(56% 0.16 275 / 7%), transparent),
+    radial-gradient(1000px 500px at 100% 10%, oklch(60% 0.13 155 / 5%), transparent);
 }
