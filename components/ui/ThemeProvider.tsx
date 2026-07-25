@@ -1,10 +1,35 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 
 type Theme = 'light' | 'dark'
 
 const STORAGE_KEY = 'echo-theme'
+
+const listeners = new Set<() => void>()
+
+function getSnapshot(): Theme {
+  const saved = localStorage.getItem(STORAGE_KEY)
+  return saved === 'dark' ? 'dark' : 'light'
+}
+
+// No servidor não existe localStorage — o valor usado para a renderização
+// (e para a hidratação) é sempre 'light', igual ao script inline em
+// app/layout.tsx que já cobre a primeira pintura no cliente.
+function getServerSnapshot(): Theme {
+  return 'light'
+}
+
+function subscribe(onStoreChange: () => void) {
+  listeners.add(onStoreChange)
+  return () => listeners.delete(onStoreChange)
+}
+
+function writeTheme(theme: Theme) {
+  localStorage.setItem(STORAGE_KEY, theme)
+  document.documentElement.setAttribute('data-theme', theme)
+  listeners.forEach((listener) => listener())
+}
 
 const ThemeContext = createContext<{
   theme: Theme
@@ -12,21 +37,26 @@ const ThemeContext = createContext<{
 } | null>(null)
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light')
+  /**
+   * useSyncExternalStore é o mecanismo do próprio React para ler uma fonte
+   * externa (localStorage) com segurança em SSR: durante a hidratação usa
+   * getServerSnapshot ('light', igual ao servidor) e, logo em seguida,
+   * corrige automaticamente para o valor real caso divirja — sem precisar
+   * de um setState manual dentro de um efeito (o que dispara o lint
+   * react-hooks/set-state-in-effect e causa uma renderização em cascata
+   * desnecessária).
+   */
+  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 
-  // Lê a preferência salva só depois da montagem: no servidor não existe
-  // localStorage, e ler durante o render causaria divergência de hidratação.
-  useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved === 'dark' || saved === 'light') setTheme(saved)
-  }, [])
-
+  // Mantém o atributo do <html> sincronizado com o tema — isto é
+  // sincronização de sistema externo a partir do estado do React (uso
+  // recomendado de efeitos), não um setState, então não é afetado pela
+  // regra acima.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
-    localStorage.setItem(STORAGE_KEY, theme)
   }, [theme])
 
-  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'))
+  const toggleTheme = () => writeTheme(theme === 'light' ? 'dark' : 'light')
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>

@@ -17,6 +17,19 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
+      <head>
+        {/*
+          Lê o tema salvo e aplica no <html> antes da primeira pintura,
+          ainda antes da hidratação do React — sem isto, quem usa o tema
+          escuro vê um flash de tema claro a cada carregamento/navegação
+          (o ThemeProvider só corrige o estado depois de montar).
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try { var t = localStorage.getItem('echo-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}`,
+          }}
+        />
+      </head>
       <body>
         <ThemeProvider>{children}</ThemeProvider>
       </body>
