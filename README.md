@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Echo
 
-## Getting Started
+Echo é um copiloto financeiro: entenda seu dinheiro, antecipe o que vem e
+decida melhor. Construído com Next.js 16 (App Router), TypeScript, Tailwind
+v4, PostgreSQL + Prisma 7 e Auth.js v5.
 
-First, run the development server:
+## Pré-requisitos
+
+- Node.js 20+
+- Docker (para o Postgres local via `docker compose`)
+
+## Como rodar o projeto
+
+```bash
+git clone <url-do-repositório>
+cd echo
+npm install
+```
+
+O `npm install` já roda `prisma generate` automaticamente (hook
+`postinstall`), então o `@prisma/client` fica pronto sem passo manual.
+
+### 1. Variáveis de ambiente
+
+```bash
+cp .env.example .env
+```
+
+Gere o `AUTH_SECRET`:
+
+```bash
+openssl rand -base64 33
+```
+
+Cole o valor gerado em `AUTH_SECRET` no `.env`.
+
+> `npx auth secret` também gera um segredo e escreve direto no `.env`, mas em
+> alguns ambientes o `npx` resolve para um pacote `auth` diferente do CLI do
+> Auth.js — se isso acontecer, prefira o `openssl` acima e confirme o valor
+> manualmente.
+
+### 2. Banco de dados
+
+Suba o Postgres local:
+
+```bash
+docker compose up -d
+```
+
+Aplique as migrations:
+
+```bash
+npm run db:migrate
+```
+
+### 3. Rodar o app
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts úteis
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script                | O que faz                                             |
+| --------------------- | ------------------------------------------------------ |
+| `npm run dev`         | Sobe o servidor de desenvolvimento                      |
+| `npm run build`       | Build de produção                                       |
+| `npm run typecheck`   | Checagem de tipos (`tsc --noEmit`)                      |
+| `npm run lint`        | ESLint                                                  |
+| `npm test`            | Testes unitários/integração (Vitest)                    |
+| `npm run test:e2e`    | Testes end-to-end (Playwright)                          |
+| `npm run db:migrate`  | Aplica migrations do Prisma em desenvolvimento          |
+| `npm run db:studio`   | Abre o Prisma Studio para inspecionar o banco           |
 
-## Learn More
+### Testes end-to-end
 
-To learn more about Next.js, take a look at the following resources:
+`npm run test:e2e` sobe o servidor de desenvolvimento apontando para um banco
+separado (`echo_test`, no mesmo Postgres local) — isso evita que os cadastros
+criados pelos testes poluam o banco `echo` usado no dia a dia. Antes da
+primeira execução, crie o banco de testes e aplique as migrations nele:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+docker compose exec db psql -U echo -d echo -c "CREATE DATABASE echo_test OWNER echo;"
+DATABASE_URL="postgresql://echo:echo_local@localhost:5432/echo_test?schema=public" npx prisma migrate deploy
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Estrutura
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/` — rotas e Server Actions (App Router)
+- `lib/db/` — único ponto de acesso ao Prisma; queries ficam aqui, não em
+  Server Actions ou componentes
+- `lib/auth.ts` — configuração do Auth.js
+- `prisma/` — schema e migrations
+- `e2e/` — testes Playwright
