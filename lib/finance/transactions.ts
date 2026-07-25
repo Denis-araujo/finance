@@ -1,0 +1,121 @@
+export type TipoTransacao = 'RECEITA' | 'DESPESA' | 'TRANSFERENCIA'
+
+export interface TransacaoFiltravel {
+  id: string
+  descricao: string
+  valor: number
+  data: Date
+  tipo: TipoTransacao
+  categoryId: string | null
+  accountId: string | null
+  creditCardId: string | null
+}
+
+export interface Totais {
+  totalIn: number
+  totalOut: number
+  net: number
+}
+
+export function computeTotals(transacoes: Pick<TransacaoFiltravel, 'valor' | 'tipo'>[]): Totais {
+  let totalIn = 0
+  let totalOut = 0
+  for (const t of transacoes) {
+    if (t.tipo === 'RECEITA') totalIn += t.valor
+    if (t.tipo === 'DESPESA') totalOut += t.valor
+  }
+  return { totalIn, totalOut, net: totalIn - totalOut }
+}
+
+export function isSameMonth(data: Date, referencia: Date): boolean {
+  return (
+    data.getUTCFullYear() === referencia.getUTCFullYear() && data.getUTCMonth() === referencia.getUTCMonth()
+  )
+}
+
+export interface GrupoPorData<T> {
+  dateLabel: string
+  items: T[]
+}
+
+/**
+ * Usa getters UTC, não locais — `data` sempre chega aqui como meia-noite
+ * UTC (vem de um input `<input type="date">` ou de uma string "YYYY-MM-DD"
+ * do seed). Getters locais deslocariam o dia em fusos negativos como o do
+ * Brasil, um bug do mesmo tipo que `parseMoney` evita para ponto flutuante.
+ */
+function inicioDoDia(data: Date): number {
+  return Date.UTC(data.getUTCFullYear(), data.getUTCMonth(), data.getUTCDate())
+}
+
+function rotuloData(data: Date, hoje: Date): string {
+  const dia = inicioDoDia(data)
+  const hojeInicio = inicioDoDia(hoje)
+  const ontemInicio = hojeInicio - 86_400_000
+
+  if (dia === hojeInicio) return 'Hoje'
+  if (dia === ontemInicio) return 'Ontem'
+
+  const formatado = new Intl.DateTimeFormat('pt-BR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(data)
+
+  return data.getUTCFullYear() === hoje.getUTCFullYear()
+    ? formatado
+    : `${formatado} de ${data.getUTCFullYear()}`
+}
+
+export function groupByDate<T extends { data: Date }>(transacoes: T[], hoje: Date): GrupoPorData<T>[] {
+  const grupos = new Map<number, { label: string; items: T[] }>()
+
+  for (const t of transacoes) {
+    const chave = inicioDoDia(t.data)
+    const existente = grupos.get(chave)
+    if (existente) {
+      existente.items.push(t)
+    } else {
+      grupos.set(chave, { label: rotuloData(t.data, hoje), items: [t] })
+    }
+  }
+
+  return [...grupos.entries()]
+    .sort(([a], [b]) => b - a)
+    .map(([, grupo]) => ({ dateLabel: grupo.label, items: grupo.items }))
+}
+
+export type FiltroConta =
+  | { tipo: 'todas' }
+  | { tipo: 'conta'; accountId: string }
+  | { tipo: 'cartao'; creditCardId: string }
+
+export interface Filtros {
+  busca: string
+  categoryId: string | null
+  conta: FiltroConta
+  tipoTransacao: TipoTransacao | null
+}
+
+export const FILTROS_VAZIOS: Filtros = {
+  busca: '',
+  categoryId: null,
+  conta: { tipo: 'todas' },
+  tipoTransacao: null,
+}
+
+export function filterTransactions<T extends TransacaoFiltravel>(
+  transacoes: T[],
+  filtros: Filtros,
+): T[] {
+  const busca = filtros.busca.trim().toLowerCase()
+
+  return transacoes.filter((t) => {
+    if (busca && !t.descricao.toLowerCase().includes(busca)) return false
+    if (filtros.categoryId && t.categoryId !== filtros.categoryId) return false
+    if (filtros.tipoTransacao && t.tipo !== filtros.tipoTransacao) return false
+    if (filtros.conta.tipo === 'conta' && t.accountId !== filtros.conta.accountId) return false
+    if (filtros.conta.tipo === 'cartao' && t.creditCardId !== filtros.conta.creditCardId) return false
+    return true
+  })
+}
