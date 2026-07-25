@@ -4,9 +4,9 @@
 
 **Goal:** Entregar a fundação do Echo — projeto configurado, schema completo, design system, autenticação, onboarding de 9 passos e shell autenticado navegável.
 
-**Architecture:** Next.js (App Router) como aplicação única: Server Components leem via `lib/db/`, Server Actions escrevem validando com zod e delegando regras a `lib/finance/`. `lib/finance/` é código puro — não importa React nem Prisma — o que o torna testável sem banco e sem browser. Estilo via CSS Modules sobre variáveis CSS, que mapeiam 1:1 os tokens do design.
+**Architecture:** Next.js (App Router) como aplicação única: Server Components leem via `lib/db/`, Server Actions escrevem validando com zod e delegando regras a `lib/finance/`. `lib/finance/` é código puro — não importa React nem Prisma — o que o torna testável sem banco e sem browser. Estilo via Tailwind v4, com os tokens do design declarados em `@theme` e trocados por tema num seletor `[data-theme]`.
 
-**Tech Stack:** Next.js 15+, React 19, TypeScript (strict), PostgreSQL, Prisma, Auth.js v5, zod, Vitest, Playwright.
+**Tech Stack:** Next.js 15+, React 19, TypeScript (strict), Tailwind CSS v4, PostgreSQL, Prisma, Auth.js v5, zod, Vitest, Playwright.
 
 ## Global Constraints
 
@@ -27,7 +27,7 @@ Toda task herda estas regras. Elas vêm da spec (`docs/superpowers/specs/2026-07
 
 Três pontos que a spec deixou em aberto e que fecho aqui, com o porquê:
 
-1. **CSS Modules + variáveis CSS, sem Tailwind.** O design especifica cores em `oklch` e medidas exatas (raio 14px, fonte 14.5px). Variáveis CSS mapeiam esses tokens diretamente; Tailwind exigiria uma camada de tradução para classes utilitárias sem ganho aqui.
+1. **Tailwind CSS v4, com os tokens do design em `@theme`.** As cores `oklch` e medidas do design viram variáveis de tema, que geram utilitários (`bg-canvas`, `text-ink`, `rounded-card`). O tema escuro sobrescreve as **mesmas variáveis** sob `[data-theme='dark']` — como os utilitários compilam para `var(--color-…)`, a troca é automática e nenhum componente precisa de variantes `dark:`. Medidas fora da escala padrão (14.5px, 13.5px) usam valores arbitrários, que são idiomáticos em Tailwind.
 2. **Login com Apple fica para depois.** Exige conta paga no Apple Developer Program (US$ 99/ano). O design mostra o botão; a Task 7 o renderiza desabilitado com tooltip "em breve". Google e e-mail/senha ficam funcionais. Habilitar Apple depois é adicionar um provider ao Auth.js — não muda arquitetura.
 3. **Docker Compose para o Postgres local.** Evita depender de instalação global e mantém o ambiente reproduzível.
 
@@ -58,10 +58,12 @@ lib/
   auth/
     config.ts                 Configuração Auth.js
     index.ts                  Exports: auth, signIn, signOut, handlers
+  utils/
+    cn.ts                     Merge de classes Tailwind
 
 app/
   layout.tsx                  Root layout, fontes, ThemeProvider
-  globals.css                 Tokens CSS (claro + escuro), reset
+  globals.css                 @theme com os tokens + tema escuro + keyframes
   (auth)/login/page.tsx       Login e cadastro
   (auth)/actions.ts           Server Action de cadastro por e-mail
   (onboarding)/
@@ -76,13 +78,13 @@ app/
 
 components/
   ui/
-    Button.tsx  Button.module.css
-    Input.tsx   Input.module.css
-    Card.tsx    Card.module.css
+    Button.tsx                Primitivos, estilizados com Tailwind
+    Input.tsx
+    Card.tsx
     ThemeProvider.tsx         Contexto de tema + persistência
     ThemeToggle.tsx
   layout/
-    Sidebar.tsx  Sidebar.module.css
+    Sidebar.tsx
     EmConstrucao.tsx          Estado vazio das áreas não implementadas
 
 e2e/
@@ -105,15 +107,18 @@ e2e/
 - [ ] **Step 1: Criar o projeto Next.js**
 
 ```bash
-npx create-next-app@latest . --typescript --app --no-tailwind --eslint --src-dir=false --import-alias="@/*" --use-npm
+npx create-next-app@latest . --typescript --app --tailwind --eslint --src-dir=false --import-alias="@/*" --use-npm
 ```
 
 Responder "No" se perguntar sobre Turbopack — não é necessário e adiciona variável de ambiente.
 
-- [ ] **Step 2: Instalar dependências de teste**
+Confirmar que veio o Tailwind v4: `npm ls tailwindcss` deve mostrar `4.x`. Se vier `3.x`, rodar `npm install tailwindcss@latest @tailwindcss/postcss@latest` e ajustar `postcss.config.mjs` para usar `'@tailwindcss/postcss': {}` como único plugin.
+
+- [ ] **Step 2: Instalar dependências de teste e utilitários de classe**
 
 ```bash
 npm install -D vitest @vitejs/plugin-react vite-tsconfig-paths @testing-library/react @testing-library/jest-dom jsdom
+npm install clsx tailwind-merge
 ```
 
 - [ ] **Step 3: Criar `vitest.config.ts`**
@@ -948,114 +953,159 @@ git commit -m "feat: adiciona schema do domínio financeiro"
 Os valores abaixo são os tokens reais do `Design System.dc.html`. Copie-os exatamente — não aproxime cores.
 
 **Files:**
-- Create: `app/globals.css`, `components/ui/ThemeProvider.tsx`, `components/ui/ThemeToggle.tsx`
+- Create: `app/globals.css`, `components/ui/ThemeProvider.tsx`, `components/ui/ThemeToggle.tsx`, `lib/utils/cn.ts`
 - Modify: `app/layout.tsx`
 - Test: `components/ui/ThemeProvider.test.tsx`
 
 **Interfaces:**
 - Consumes: nada
-- Produces: `<ThemeProvider>`, `useTheme(): { theme, toggleTheme }`, variáveis CSS globais
+- Produces: `<ThemeProvider>`, `useTheme(): { theme, toggleTheme }`, `cn(...)`, tokens de tema do Tailwind
+
+**Como a troca de tema funciona aqui:** os tokens são declarados uma vez em `@theme`, gerando utilitários (`bg-canvas`, `text-ink`, `shadow-card`). Esses utilitários compilam para `var(--color-canvas)` etc. O bloco `[data-theme='dark']` reatribui **as mesmas variáveis** — então a troca acontece sozinha, e nenhum componente precisa escrever `dark:`.
 
 - [ ] **Step 1: Escrever `app/globals.css`**
 
+Substituir todo o conteúdo gerado pelo `create-next-app`:
+
 ```css
+@import 'tailwindcss';
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-:root {
-  --page-bg: oklch(97.6% 0.005 250);
-  --page-text: oklch(20% 0.02 260);
-  --side-bg: oklch(100% 0 0);
-  --side-border: oklch(92% 0.006 250);
-  --greeting-text: oklch(14% 0.02 260);
-  --subtitle-text: oklch(48% 0.015 260);
-  --eyebrow-text: oklch(46% 0.02 260);
-  --card-bg: oklch(100% 0 0);
-  --card-border: oklch(93% 0.005 250);
-  --card-title-text: oklch(20% 0.02 260);
-  --number-text: oklch(16% 0.02 260);
-  --caption-text: oklch(46% 0.015 260);
-  --tab-active-bg: oklch(56% 0.16 275);
-  --tab-inactive-bg: oklch(96% 0.008 260);
-  --tab-inactive-text: oklch(42% 0.02 260);
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
 
-  --accent: oklch(56% 0.16 275);
-  --accent-hover: oklch(48% 0.17 275);
-  --accent-soft: oklch(56% 0.16 275 / 8%);
-  --success: oklch(60% 0.13 155);
-  --danger: oklch(58% 0.16 25);
-  --warning: oklch(50% 0.13 70);
+  /* Superfícies e texto — valores do tema claro. */
+  --color-canvas: oklch(97.6% 0.005 250);
+  --color-surface: oklch(100% 0 0);
+  --color-surface-side: oklch(100% 0 0);
+  --color-ink: oklch(20% 0.02 260);
+  --color-ink-strong: oklch(14% 0.02 260);
+  --color-ink-soft: oklch(48% 0.015 260);
+  --color-ink-faint: oklch(46% 0.015 260);
+  --color-line: oklch(93% 0.005 250);
+  --color-line-side: oklch(92% 0.006 250);
+  --color-field: oklch(97.5% 0.004 250);
+  --color-field-line: oklch(90% 0.006 260);
 
-  --input-bg: oklch(97.5% 0.004 250);
-  --input-border: oklch(90% 0.006 260);
-  --divider: oklch(93% 0.006 250);
+  /* Marca e semântica. */
+  --color-accent: oklch(56% 0.16 275);
+  --color-accent-hover: oklch(48% 0.17 275);
+  --color-accent-soft: oklch(56% 0.16 275 / 8%);
+  --color-success: oklch(60% 0.13 155);
+  --color-danger: oklch(58% 0.16 25);
+  --color-warning: oklch(50% 0.13 70);
 
-  --card-shadow: 0 1px 1px rgba(16,24,40,0.03), 0 4px 10px -4px rgba(16,24,40,0.06), 0 16px 32px -12px rgba(16,24,40,0.06);
-  --hero-shadow: 0 1px 1px rgba(16,24,40,0.03), 0 4px 12px -4px rgba(16,24,40,0.07), 0 18px 36px -14px rgba(16,24,40,0.07);
-  --accent-shadow: 0 1px 2px rgba(16,24,40,0.05), 0 6px 16px -4px oklch(56% 0.16 275 / 32%);
+  --color-tab-idle: oklch(96% 0.008 260);
+  --color-tab-idle-ink: oklch(42% 0.02 260);
 
-  --radius-sm: 9px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 16px;
-  --radius-pill: 20px;
+  --shadow-card: 0 1px 1px rgba(16,24,40,0.03), 0 4px 10px -4px rgba(16,24,40,0.06), 0 16px 32px -12px rgba(16,24,40,0.06);
+  --shadow-hero: 0 1px 1px rgba(16,24,40,0.03), 0 4px 12px -4px rgba(16,24,40,0.07), 0 18px 36px -14px rgba(16,24,40,0.07);
+  --shadow-accent: 0 1px 2px rgba(16,24,40,0.05), 0 6px 16px -4px oklch(56% 0.16 275 / 32%);
+
+  --radius-nav: 9px;
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-hero: 20px;
+
+  --animate-fade-up: fadeUp .5s ease both;
+  --animate-float-slow: floatSlow 4s ease-in-out infinite;
+  --animate-pop-in: popIn .4s cubic-bezier(.2, 1.4, .4, 1) both;
 }
 
+/* Reatribui os mesmos tokens. Os utilitários já apontam para estas
+   variáveis, então todo o produto troca de tema sem variante `dark:`. */
 [data-theme='dark'] {
-  --page-bg: oklch(19% 0.014 262);
-  --page-text: oklch(95% 0.004 262);
-  --side-bg: oklch(15.5% 0.014 262);
-  --side-border: oklch(27% 0.016 262);
-  --greeting-text: oklch(96% 0.004 262);
-  --subtitle-text: oklch(66% 0.014 262);
-  --eyebrow-text: oklch(62% 0.014 262);
-  --card-bg: oklch(22.5% 0.014 262);
-  --card-border: oklch(30% 0.016 262);
-  --card-title-text: oklch(94% 0.006 262);
-  --number-text: oklch(96% 0.004 262);
-  --caption-text: oklch(64% 0.014 262);
-  --tab-active-bg: oklch(60% 0.19 275);
-  --tab-inactive-bg: oklch(28% 0.016 262);
-  --tab-inactive-text: oklch(72% 0.012 262);
+  --color-canvas: oklch(19% 0.014 262);
+  --color-surface: oklch(22.5% 0.014 262);
+  --color-surface-side: oklch(15.5% 0.014 262);
+  --color-ink: oklch(95% 0.004 262);
+  --color-ink-strong: oklch(96% 0.004 262);
+  --color-ink-soft: oklch(66% 0.014 262);
+  --color-ink-faint: oklch(64% 0.014 262);
+  --color-line: oklch(30% 0.016 262);
+  --color-line-side: oklch(27% 0.016 262);
+  --color-field: oklch(23% 0.014 262);
+  --color-field-line: oklch(31% 0.016 262);
 
-  --accent: oklch(66% 0.17 275);
-  --accent-hover: oklch(70% 0.17 275);
-  --accent-soft: oklch(66% 0.17 275 / 14%);
-  --success: oklch(68% 0.15 155);
-  --danger: oklch(66% 0.18 25);
-  --warning: oklch(80% 0.13 70);
+  --color-accent: oklch(66% 0.17 275);
+  --color-accent-hover: oklch(70% 0.17 275);
+  --color-accent-soft: oklch(66% 0.17 275 / 14%);
+  --color-success: oklch(68% 0.15 155);
+  --color-danger: oklch(66% 0.18 25);
+  --color-warning: oklch(80% 0.13 70);
 
-  --input-bg: oklch(23% 0.014 262);
-  --input-border: oklch(31% 0.016 262);
-  --divider: oklch(28% 0.015 262);
+  --color-tab-idle: oklch(28% 0.016 262);
+  --color-tab-idle-ink: oklch(72% 0.012 262);
 
-  --card-shadow: 0 1px 0 0 oklch(100% 0 0 / 6%) inset, 0 3px 8px -3px rgba(0,0,0,0.4), 0 20px 40px -16px rgba(0,0,0,0.55);
-  --hero-shadow: 0 1px 0 0 oklch(100% 0 0 / 6%) inset, 0 4px 10px -3px rgba(0,0,0,0.45), 0 24px 48px -18px rgba(0,0,0,0.6);
-  --accent-shadow: 0 1px 2px rgba(0,0,0,0.3), 0 6px 18px -4px oklch(60% 0.19 275 / 40%);
+  --shadow-card: 0 1px 0 0 oklch(100% 0 0 / 6%) inset, 0 3px 8px -3px rgba(0,0,0,0.4), 0 20px 40px -16px rgba(0,0,0,0.55);
+  --shadow-hero: 0 1px 0 0 oklch(100% 0 0 / 6%) inset, 0 4px 10px -3px rgba(0,0,0,0.45), 0 24px 48px -18px rgba(0,0,0,0.6);
+  --shadow-accent: 0 1px 2px rgba(0,0,0,0.3), 0 6px 18px -4px oklch(60% 0.19 275 / 40%);
 }
 
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  font-family: 'Inter', system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  background: var(--page-bg);
-  color: var(--page-text);
-  transition: background .2s ease, color .2s ease;
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
 }
 
-a { color: var(--accent); text-decoration: none; }
-a:hover { color: var(--accent-hover); }
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background .2s ease, color .2s ease;
+  }
 
-/* Valores monetários alinham em coluna com dígitos de largura fixa. */
-.tabular { font-variant-numeric: tabular-nums; }
+  a { color: var(--color-accent); text-decoration: none; }
+  a:hover { color: var(--color-accent-hover); }
 
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: oklch(60% 0.01 260 / 45%); border-radius: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb {
+    background: oklch(60% 0.01 260 / 45%);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@utility gradiente-marca {
+  background-image: linear-gradient(155deg, oklch(56% 0.16 275), oklch(60% 0.13 155));
+}
+
+/* Fundo das telas de entrada — dois brilhos radiais sobre o canvas. */
+@utility fundo-aurora {
+  background-image:
+    radial-gradient(1200px 600px at 15% -10%, oklch(56% 0.16 275 / 7%), transparent),
+    radial-gradient(1000px 500px at 100% 10%, oklch(60% 0.13 155 / 5%), transparent);
+}
 ```
 
-- [ ] **Step 2: Escrever o teste do ThemeProvider**
+A marca usa um gradiente fixo nos dois temas — por isso `gradiente-marca` não entra em `@theme`.
+
+- [ ] **Step 2: Criar `lib/utils/cn.ts`**
+
+```ts
+import { clsx, type ClassValue } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+
+/**
+ * Junta classes condicionais e resolve conflitos do Tailwind — a última
+ * classe do mesmo grupo vence, o que faz `className` de fora sobrescrever
+ * o padrão do componente.
+ */
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+```
+
+- [ ] **Step 3: Escrever o teste do ThemeProvider**
 
 Criar `components/ui/ThemeProvider.test.tsx`:
 
@@ -1103,12 +1153,12 @@ describe('ThemeProvider', () => {
 })
 ```
 
-- [ ] **Step 3: Rodar o teste para confirmar que falha**
+- [ ] **Step 4: Rodar o teste para confirmar que falha**
 
 Run: `npm test -- ThemeProvider`
 Expected: FAIL — "Failed to resolve import './ThemeProvider'"
 
-- [ ] **Step 4: Implementar `components/ui/ThemeProvider.tsx`**
+- [ ] **Step 5: Implementar `components/ui/ThemeProvider.tsx`**
 
 ```tsx
 'use client'
@@ -1157,17 +1207,18 @@ export function useTheme() {
 }
 ```
 
-- [ ] **Step 5: Rodar o teste**
+- [ ] **Step 6: Rodar o teste**
 
 Run: `npm test -- ThemeProvider`
 Expected: PASS — 3 testes passando.
 
-- [ ] **Step 6: Criar `components/ui/ThemeToggle.tsx`**
+- [ ] **Step 7: Criar `components/ui/ThemeToggle.tsx`**
 
 ```tsx
 'use client'
 
 import { useTheme } from './ThemeProvider'
+import { cn } from '@/lib/utils/cn'
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme()
@@ -1175,29 +1226,23 @@ export function ThemeToggle() {
 
   return (
     <button
+      type="button"
       onClick={toggleTheme}
       aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
-      style={{
-        width: 64, height: 32, borderRadius: 16, position: 'relative',
-        cursor: 'pointer', background: 'var(--tab-inactive-bg)',
-        border: '1px solid var(--card-border)', display: 'flex',
-        alignItems: 'center', padding: 3, transition: 'background .2s ease',
-      }}
+      className="flex h-8 w-16 cursor-pointer items-center rounded-full border border-line bg-tab-idle p-[3px] transition-colors"
     >
       <span
-        style={{
-          width: 24, height: 24, borderRadius: '50%',
-          background: 'var(--card-bg)', boxShadow: 'var(--card-shadow)',
-          transform: isDark ? 'translateX(32px)' : 'translateX(0)',
-          transition: 'transform .2s ease',
-        }}
+        className={cn(
+          'size-6 rounded-full bg-surface shadow-card transition-transform',
+          isDark && 'translate-x-8',
+        )}
       />
     </button>
   )
 }
 ```
 
-- [ ] **Step 7: Atualizar `app/layout.tsx`**
+- [ ] **Step 8: Atualizar `app/layout.tsx`**
 
 ```tsx
 import type { Metadata } from 'next'
@@ -1226,10 +1271,25 @@ export default function RootLayout({
 
 `suppressHydrationWarning` é necessário porque o `data-theme` é aplicado no cliente após a montagem.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 9: Verificar que os utilitários de tema existem**
+
+Criar temporariamente em `app/page.tsx`:
+
+```tsx
+export default function Home() {
+  return <div className="bg-surface text-ink shadow-card rounded-card p-4">Teste de tokens</div>
+}
+```
+
+Run: `npm run dev` e abrir `http://localhost:3000`
+Expected: o bloco aparece com fundo de card, sombra e canto arredondado. Se as classes não tiverem efeito, o `@theme` não foi lido — confira que `app/globals.css` está importado em `app/layout.tsx` e que o PostCSS usa `@tailwindcss/postcss`.
+
+Reverter `app/page.tsx` ao conteúdo original depois de verificar.
+
+- [ ] **Step 10: Commit**
 
 ```bash
-git add app/globals.css app/layout.tsx components/ui
+git add app/globals.css app/layout.tsx components/ui lib/utils
 git commit -m "feat: adiciona tokens de design e alternância de tema"
 ```
 
@@ -1238,11 +1298,11 @@ git commit -m "feat: adiciona tokens de design e alternância de tema"
 ## Task 5: Primitivos de UI
 
 **Files:**
-- Create: `components/ui/Button.tsx`, `components/ui/Button.module.css`, `components/ui/Input.tsx`, `components/ui/Input.module.css`, `components/ui/Card.tsx`, `components/ui/Card.module.css`
+- Create: `components/ui/Button.tsx`, `components/ui/Input.tsx`, `components/ui/Card.tsx`
 - Test: `components/ui/Button.test.tsx`
 
 **Interfaces:**
-- Consumes: variáveis CSS da Task 4
+- Consumes: tokens de tema da Task 4, `cn` de `lib/utils/cn.ts`
 - Produces:
   - `<Button variant="primary" | "secondary" | "ghost" fullWidth? disabled? />`
   - `<Input label? error? />` (encaminha ref, aceita props nativas de input)
@@ -1289,60 +1349,22 @@ describe('Button', () => {
 Run: `npm test -- Button`
 Expected: FAIL — módulo não encontrado.
 
-- [ ] **Step 3: Criar `components/ui/Button.module.css`**
-
-```css
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px 24px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all .15s ease;
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.primary {
-  background: var(--accent);
-  color: white;
-  box-shadow: var(--accent-shadow);
-}
-.primary:hover:not(:disabled) { background: var(--accent-hover); }
-
-.secondary {
-  background: var(--card-bg);
-  color: var(--page-text);
-  border-color: var(--input-border);
-}
-.secondary:hover:not(:disabled) { border-color: var(--accent); }
-
-.ghost {
-  background: transparent;
-  color: var(--accent);
-}
-.ghost:hover:not(:disabled) { background: var(--accent-soft); }
-
-.fullWidth { width: 100%; }
-```
-
-- [ ] **Step 4: Criar `components/ui/Button.tsx`**
+- [ ] **Step 3: Criar `components/ui/Button.tsx`**
 
 ```tsx
 'use client'
 
-import styles from './Button.module.css'
+import { cn } from '@/lib/utils/cn'
 
 type Variant = 'primary' | 'secondary' | 'ghost'
+
+const VARIANTES: Record<Variant, string> = {
+  primary:
+    'bg-accent text-white shadow-accent hover:not-disabled:bg-accent-hover',
+  secondary:
+    'bg-surface text-ink border-field-line hover:not-disabled:border-accent',
+  ghost: 'text-accent hover:not-disabled:bg-accent-soft',
+}
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
@@ -1356,68 +1378,38 @@ export function Button({
   type = 'button',
   ...props
 }: ButtonProps) {
-  const classes = [
-    styles.button,
-    styles[variant],
-    fullWidth ? styles.fullWidth : '',
-    className ?? '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
-  return <button type={type} className={classes} {...props} />
+  return (
+    <button
+      type={type}
+      className={cn(
+        'inline-flex cursor-pointer items-center justify-center gap-2',
+        'rounded-control border border-transparent px-6 py-3',
+        'text-sm font-semibold transition-all',
+        'disabled:cursor-not-allowed disabled:opacity-50',
+        VARIANTES[variant],
+        fullWidth && 'w-full',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
 ```
 
-- [ ] **Step 5: Rodar o teste**
+`cn` resolve conflitos, então um `className` passado de fora sobrescreve o padrão da variante em vez de brigar com ele.
+
+- [ ] **Step 4: Rodar o teste**
 
 Run: `npm test -- Button`
 Expected: PASS — 4 testes passando.
 
-- [ ] **Step 6: Criar `components/ui/Input.module.css`**
-
-```css
-.wrapper { display: flex; flex-direction: column; gap: 6px; }
-
-.label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--subtitle-text);
-}
-
-.input {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-md);
-  background: var(--input-bg);
-  color: var(--page-text);
-  font-family: inherit;
-  font-size: 13.5px;
-  outline: none;
-  transition: border-color .15s ease;
-}
-
-.input:focus {
-  border-color: var(--accent);
-  outline: 2px solid var(--accent-soft);
-  outline-offset: 1px;
-}
-
-.input::placeholder { color: var(--caption-text); }
-
-.hasError { border-color: var(--danger); }
-
-.error { font-size: 11.5px; color: var(--danger); }
-```
-
-- [ ] **Step 7: Criar `components/ui/Input.tsx`**
+- [ ] **Step 5: Criar `components/ui/Input.tsx`**
 
 ```tsx
 'use client'
 
 import { forwardRef, useId } from 'react'
-import styles from './Input.module.css'
+import { cn } from '@/lib/utils/cn'
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string
@@ -1425,28 +1417,35 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  function Input({ label, error, id, ...props }, ref) {
+  function Input({ label, error, id, className, ...props }, ref) {
     const generatedId = useId()
     const inputId = id ?? generatedId
     const errorId = `${inputId}-erro`
 
     return (
-      <div className={styles.wrapper}>
+      <div className="flex flex-col gap-1.5">
         {label && (
-          <label htmlFor={inputId} className={styles.label}>
+          <label htmlFor={inputId} className="text-xs font-medium text-ink-soft">
             {label}
           </label>
         )}
         <input
           ref={ref}
           id={inputId}
-          className={`${styles.input} ${error ? styles.hasError : ''}`}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
+          className={cn(
+            'w-full rounded-control border border-field-line bg-field',
+            'px-3.5 py-3 text-[13.5px] text-ink outline-none',
+            'transition-colors placeholder:text-ink-faint',
+            'focus:border-accent focus:outline-2 focus:outline-offset-1 focus:outline-accent-soft',
+            error && 'border-danger',
+            className,
+          )}
           {...props}
         />
         {error && (
-          <span id={errorId} className={styles.error} role="alert">
+          <span id={errorId} role="alert" className="text-[11.5px] text-danger">
             {error}
           </span>
         )}
@@ -1456,37 +1455,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
 )
 ```
 
-- [ ] **Step 8: Criar `components/ui/Card.module.css`**
-
-```css
-.card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--card-shadow);
-  padding: 20px;
-}
-
-.eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--eyebrow-text);
-}
-
-.title {
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  color: var(--card-title-text);
-}
-```
-
-- [ ] **Step 9: Criar `components/ui/Card.tsx`**
+- [ ] **Step 6: Criar `components/ui/Card.tsx`**
 
 ```tsx
-import styles from './Card.module.css'
+import { cn } from '@/lib/utils/cn'
 
 export function Card({
   children,
@@ -1495,24 +1467,41 @@ export function Card({
   children: React.ReactNode
   className?: string
 }) {
-  return <div className={`${styles.card} ${className ?? ''}`}>{children}</div>
+  return (
+    <div
+      className={cn(
+        'rounded-card border border-line bg-surface p-5 shadow-card',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
 }
 
 export function CardEyebrow({ children }: { children: React.ReactNode }) {
-  return <div className={styles.eyebrow}>{children}</div>
+  return (
+    <div className="text-[11px] font-semibold tracking-[0.09em] text-ink-faint uppercase">
+      {children}
+    </div>
+  )
 }
 
 export function CardTitle({ children }: { children: React.ReactNode }) {
-  return <div className={styles.title}>{children}</div>
+  return (
+    <div className="text-[14.5px] font-semibold tracking-[-0.005em] text-ink">
+      {children}
+    </div>
+  )
 }
 ```
 
-- [ ] **Step 10: Verificar tipos e testes**
+- [ ] **Step 7: Verificar tipos e testes**
 
 Run: `npm run typecheck && npm test`
 Expected: sem erros de tipo, todos os testes passando.
 
-- [ ] **Step 11: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
 git add components/ui
@@ -1716,7 +1705,7 @@ git commit -m "feat: adiciona autenticação com Auth.js"
 Referência visual: `Primeiro Acesso.dc.html`, tela `SCREEN 1: LOGIN / CADASTRO`. Textos copiados literalmente.
 
 **Files:**
-- Create: `app/(auth)/login/page.tsx`, `app/(auth)/login/LoginForm.tsx`, `app/(auth)/login/login.module.css`, `app/(auth)/actions.ts`
+- Create: `app/(auth)/login/page.tsx`, `app/(auth)/login/LoginForm.tsx`, `app/(auth)/actions.ts`
 - Test: `app/(auth)/actions.test.ts`
 
 **Interfaces:**
@@ -1845,112 +1834,7 @@ export async function cadastrar(formData: FormData): Promise<Resultado> {
 Run: `npm test -- actions`
 Expected: PASS — 4 testes passando.
 
-- [ ] **Step 5: Criar `app/(auth)/login/login.module.css`**
-
-```css
-.page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  background:
-    radial-gradient(1200px 600px at 15% -10%, oklch(56% 0.16 275 / 7%), transparent),
-    radial-gradient(1000px 500px at 100% 10%, oklch(60% 0.13 155 / 5%), transparent),
-    var(--page-bg);
-}
-
-.container { width: 100%; max-width: 400px; animation: fadeUp .5s ease both; }
-
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.marca {
-  display: flex; align-items: center; gap: 10px;
-  justify-content: center; margin-bottom: 36px;
-}
-
-.logo {
-  width: 34px; height: 34px; border-radius: 10px;
-  background: linear-gradient(155deg, oklch(56% 0.16 275), oklch(60% 0.13 155));
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-
-.marcaNome {
-  font-size: 16px; font-weight: 700;
-  letter-spacing: -0.01em; color: var(--greeting-text);
-}
-
-.cartao {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 20px;
-  box-shadow: var(--hero-shadow);
-  padding: 36px 32px;
-}
-
-.abas {
-  display: flex; background: var(--tab-inactive-bg);
-  border-radius: 11px; padding: 4px; margin-bottom: 26px;
-}
-
-.aba {
-  flex: 1; text-align: center; padding: 9px 0; border: none;
-  border-radius: 8px; font-family: inherit; font-size: 13px;
-  font-weight: 600; cursor: pointer; background: transparent;
-  color: var(--tab-inactive-text); transition: all .15s ease;
-}
-
-.abaAtiva {
-  background: var(--card-bg); color: var(--page-text);
-  box-shadow: 0 1px 2px rgba(16,24,40,0.06);
-}
-
-.cabecalho { text-align: center; margin-bottom: 24px; }
-
-.titulo {
-  font-size: 19px; font-weight: 700;
-  letter-spacing: -0.015em; color: var(--greeting-text);
-}
-
-.subtitulo { font-size: 13px; color: var(--subtitle-text); margin-top: 5px; }
-
-.social { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
-
-.botaoSocial {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  padding: 11px; border-radius: 10px; border: 1px solid var(--input-border);
-  background: var(--card-bg); font-family: inherit; font-size: 13.5px;
-  font-weight: 600; color: var(--page-text); cursor: pointer;
-  transition: all .15s ease;
-}
-.botaoSocial:hover:not(:disabled) { border-color: var(--accent); }
-.botaoSocial:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.separador {
-  display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
-}
-.separador::before, .separador::after {
-  content: ''; flex: 1; height: 1px; background: var(--divider);
-}
-.separadorTexto { font-size: 11.5px; color: var(--caption-text); }
-
-.campos { display: flex; flex-direction: column; gap: 10px; }
-
-.erro {
-  margin-top: 12px; font-size: 12.5px;
-  color: var(--danger); text-align: center;
-}
-
-.termos {
-  text-align: center; font-size: 11.5px;
-  color: var(--caption-text); margin-top: 16px; line-height: 1.6;
-}
-```
-
-- [ ] **Step 6: Criar `app/(auth)/login/LoginForm.tsx`**
+- [ ] **Step 5: Criar `app/(auth)/login/LoginForm.tsx`**
 
 ```tsx
 'use client'
@@ -1960,8 +1844,8 @@ import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { cn } from '@/lib/utils/cn'
 import { cadastrar } from '../actions'
-import styles from './login.module.css'
 
 type Aba = 'login' | 'signup'
 
@@ -2003,58 +1887,70 @@ export function LoginForm() {
     router.push(isSignup ? '/boas-vindas' : '/dashboard')
   }
 
+  const classeAba = (ativa: boolean) =>
+    cn(
+      'flex-1 cursor-pointer rounded-lg py-[9px] text-center text-[13px] font-semibold transition-all',
+      ativa ? 'bg-surface text-ink shadow-sm' : 'text-tab-idle-ink',
+    )
+
   return (
-    <div className={styles.cartao}>
-      <div className={styles.abas} role="tablist">
+    <div className="rounded-hero border border-line bg-surface px-8 py-9 shadow-hero">
+      <div role="tablist" className="mb-6 flex rounded-[11px] bg-tab-idle p-1">
         <button
+          type="button"
           role="tab"
           aria-selected={!isSignup}
-          className={`${styles.aba} ${!isSignup ? styles.abaAtiva : ''}`}
+          className={classeAba(!isSignup)}
           onClick={() => trocarAba('login')}
         >
           Entrar
         </button>
         <button
+          type="button"
           role="tab"
           aria-selected={isSignup}
-          className={`${styles.aba} ${isSignup ? styles.abaAtiva : ''}`}
+          className={classeAba(isSignup)}
           onClick={() => trocarAba('signup')}
         >
           Criar conta
         </button>
       </div>
 
-      <div className={styles.cabecalho}>
-        <div className={styles.titulo}>
+      <div className="mb-6 text-center">
+        <div className="text-[19px] font-bold tracking-[-0.015em] text-ink-strong">
           {isSignup ? 'Criar sua conta' : 'Bem-vindo de volta'}
         </div>
-        <div className={styles.subtitulo}>
+        <div className="mt-1.5 text-[13px] text-ink-soft">
           {isSignup ? 'Leva menos de 1 minuto' : 'Continue de onde parou'}
         </div>
       </div>
 
-      <div className={styles.social}>
-        <button
-          className={styles.botaoSocial}
+      <div className="mb-5 flex flex-col gap-2.5">
+        <Button
+          variant="secondary"
+          className="py-[11px] text-[13.5px]"
           onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
         >
           Continuar com Google
-        </button>
-        <button
-          className={styles.botaoSocial}
+        </Button>
+        <Button
+          variant="secondary"
+          className="py-[11px] text-[13.5px]"
           disabled
           title="Em breve"
         >
           Continuar com Apple
-        </button>
+        </Button>
       </div>
 
-      <div className={styles.separador}>
-        <span className={styles.separadorTexto}>ou com e-mail</span>
+      <div className="mb-5 flex items-center gap-2.5">
+        <span className="h-px flex-1 bg-line" />
+        <span className="text-[11.5px] text-ink-faint">ou com e-mail</span>
+        <span className="h-px flex-1 bg-line" />
       </div>
 
       <form action={(fd) => startTransition(() => { void onSubmit(fd) })}>
-        <div className={styles.campos}>
+        <div className="flex flex-col gap-2.5">
           <Input
             type="email"
             name="email"
@@ -2071,34 +1967,37 @@ export function LoginForm() {
           />
         </div>
 
-        {erro && <div className={styles.erro} role="alert">{erro}</div>}
+        {erro && (
+          <div role="alert" className="mt-3 text-center text-[12.5px] text-danger">
+            {erro}
+          </div>
+        )}
 
-        <Button type="submit" fullWidth disabled={pendente} style={{ marginTop: 18 }}>
+        <Button type="submit" fullWidth disabled={pendente} className="mt-4.5">
           {pendente ? 'Aguarde…' : isSignup ? 'Criar conta grátis' : 'Entrar'}
         </Button>
       </form>
 
-      <div className={styles.termos}>
+      <p className="mt-4 text-center text-[11.5px] leading-relaxed text-ink-faint">
         Ao continuar, você concorda com nossos <a href="#">Termos</a> e{' '}
         <a href="#">Privacidade</a>.
-      </div>
+      </p>
     </div>
   )
 }
 ```
 
-- [ ] **Step 7: Criar `app/(auth)/login/page.tsx`**
+- [ ] **Step 6: Criar `app/(auth)/login/page.tsx`**
 
 ```tsx
 import { LoginForm } from './LoginForm'
-import styles from './login.module.css'
 
 export default function LoginPage() {
   return (
-    <div className={styles.page}>
-      <div className={styles.container}>
-        <div className={styles.marca}>
-          <div className={styles.logo}>
+    <div className="fundo-aurora flex min-h-screen items-center justify-center bg-canvas px-5 py-10">
+      <div className="w-full max-w-100 animate-fade-up">
+        <div className="mb-9 flex items-center justify-center gap-2.5">
+          <div className="gradiente-marca flex size-[34px] shrink-0 items-center justify-center rounded-control">
             <svg width="17" height="17" viewBox="0 0 18 18" fill="none">
               <path
                 d="M9 2L10.5 7.5L16 9L10.5 10.5L9 16L7.5 10.5L2 9L7.5 7.5L9 2Z"
@@ -2106,7 +2005,9 @@ export default function LoginPage() {
               />
             </svg>
           </div>
-          <div className={styles.marcaNome}>copiloto</div>
+          <div className="text-base font-bold tracking-[-0.01em] text-ink-strong">
+            copiloto
+          </div>
         </div>
         <LoginForm />
       </div>
@@ -2115,12 +2016,12 @@ export default function LoginPage() {
 }
 ```
 
-- [ ] **Step 8: Verificar manualmente**
+- [ ] **Step 7: Verificar manualmente**
 
 Run: `npm run dev` e abrir `http://localhost:3000/login`
-Expected: tela renderiza com as duas abas. Criar uma conta com e-mail e senha redireciona para `/boas-vindas` (404 por enquanto — vem na Task 8).
+Expected: tela renderiza com as duas abas, e o toggle de tema (quando disponível) troca as cores sem nenhuma classe `dark:`. Criar uma conta com e-mail e senha redireciona para `/boas-vindas` (404 por enquanto — vem na Task 9).
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
 git add "app/(auth)"
@@ -2304,7 +2205,7 @@ git commit -m "feat: adiciona máquina de passos do onboarding"
 Referência: `Primeiro Acesso.dc.html`, telas `SCREEN 2: BOAS-VINDAS` e `SCREEN 3: ONBOARDING`.
 
 **Files:**
-- Create: `app/(onboarding)/boas-vindas/page.tsx`, `app/(onboarding)/onboarding/page.tsx`, `app/(onboarding)/onboarding/OnboardingFlow.tsx`, `app/(onboarding)/onboarding/onboarding.module.css`, `app/(onboarding)/actions.ts`
+- Create: `app/(onboarding)/boas-vindas/page.tsx`, `app/(onboarding)/onboarding/page.tsx`, `app/(onboarding)/onboarding/OnboardingFlow.tsx`, `app/(onboarding)/actions.ts`
 - Test: `app/(onboarding)/actions.test.ts`
 
 **Interfaces:**
@@ -2469,7 +2370,6 @@ Textos copiados do design (variante `tone: 'a'`, que é o padrão):
 
 ```tsx
 import Link from 'next/link'
-import styles from '../onboarding/onboarding.module.css'
 
 const PILARES = [
   { title: 'Prevê', sub: 'o que vem por aí' },
@@ -2479,8 +2379,8 @@ const PILARES = [
 
 export default function BoasVindasPage() {
   return (
-    <div className={styles.telaCentralizada}>
-      <div className={styles.logoGrande}>
+    <div className="fundo-aurora flex min-h-screen flex-col items-center justify-center bg-canvas px-6 py-10 text-center">
+      <div className="gradiente-marca mb-8 flex size-16 animate-float-slow items-center justify-center rounded-hero shadow-[0_10px_30px_-8px_oklch(56%_0.16_275_/_45%)]">
         <svg width="30" height="30" viewBox="0 0 18 18" fill="none">
           <path
             d="M9 2L10.5 7.5L16 9L10.5 10.5L9 16L7.5 10.5L2 9L7.5 7.5L9 2Z"
@@ -2489,198 +2389,45 @@ export default function BoasVindasPage() {
         </svg>
       </div>
 
-      <div className={styles.blocoTexto}>
-        <h1 className={styles.tituloGrande}>
+      <div className="max-w-[560px]">
+        <h1 className="mb-4.5 text-[34px] leading-tight font-bold tracking-[-0.025em] text-ink-strong">
           Isto não é um app de controle de gastos.
         </h1>
-        <p className={styles.subtituloGrande}>
+        <p className="mx-auto max-w-120 text-base leading-relaxed text-ink-soft">
           É um copiloto financeiro: ele entende seu dinheiro, antecipa o que vem
           por aí e te ajuda a decidir o que fazer com ele — todos os dias.
         </p>
       </div>
 
-      <div className={styles.pilares}>
+      <div className="mt-9 flex flex-wrap justify-center gap-2.5">
         {PILARES.map((pilar) => (
-          <div key={pilar.title} className={styles.pilar}>
-            <div className={styles.pilarTitulo}>{pilar.title}</div>
-            <div className={styles.pilarSub}>{pilar.sub}</div>
+          <div
+            key={pilar.title}
+            className="rounded-xl border border-line bg-surface px-4 py-3 text-left shadow-card"
+          >
+            <div className="text-[12.5px] font-semibold text-ink">{pilar.title}</div>
+            <div className="text-[11px] text-ink-faint">{pilar.sub}</div>
           </div>
         ))}
       </div>
 
-      <Link href="/onboarding" className={styles.ctaPrincipal}>
+      <Link
+        href="/onboarding"
+        className="mt-10 rounded-[11px] bg-accent px-[30px] py-3.5 text-[14.5px] font-semibold text-white shadow-accent transition-all hover:bg-accent-hover hover:-translate-y-px"
+      >
         Vamos te conhecer
       </Link>
-      <div className={styles.rodapeNota}>Leva menos de 1 minuto</div>
+      <div className="mt-3.5 text-[11.5px] text-ink-faint">
+        Leva menos de 1 minuto
+      </div>
     </div>
   )
 }
 ```
 
-- [ ] **Step 6: Criar `app/(onboarding)/onboarding/onboarding.module.css`**
+- [ ] **Step 6: Criar `app/(onboarding)/onboarding/OnboardingFlow.tsx`**
 
-```css
-.telaCentralizada {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 24px;
-  text-align: center;
-  background:
-    radial-gradient(1200px 600px at 15% -10%, oklch(56% 0.16 275 / 7%), transparent),
-    radial-gradient(1000px 500px at 100% 10%, oklch(60% 0.13 155 / 5%), transparent),
-    var(--page-bg);
-}
-
-.logoGrande {
-  width: 64px; height: 64px; border-radius: 20px;
-  background: linear-gradient(155deg, oklch(56% 0.16 275), oklch(60% 0.13 155));
-  display: flex; align-items: center; justify-content: center;
-  margin-bottom: 32px;
-  box-shadow: 0 10px 30px -8px oklch(56% 0.16 275 / 45%);
-  animation: floatSlow 4s ease-in-out infinite;
-}
-
-@keyframes floatSlow {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-
-.blocoTexto { max-width: 560px; }
-
-.tituloGrande {
-  font-size: 34px; font-weight: 700; letter-spacing: -0.025em;
-  line-height: 1.2; color: var(--greeting-text); margin: 0 0 18px;
-}
-
-.subtituloGrande {
-  font-size: 16px; line-height: 1.6; color: var(--subtitle-text);
-  max-width: 480px; margin: 0 auto;
-}
-
-.pilares {
-  display: flex; gap: 10px; margin-top: 36px;
-  flex-wrap: wrap; justify-content: center;
-}
-
-.pilar {
-  background: var(--card-bg); border: 1px solid var(--card-border);
-  border-radius: 12px; padding: 12px 16px;
-  box-shadow: var(--card-shadow); text-align: left;
-}
-
-.pilarTitulo { font-size: 12.5px; font-weight: 600; color: var(--card-title-text); }
-.pilarSub { font-size: 11px; color: var(--caption-text); }
-
-.ctaPrincipal {
-  margin-top: 40px; padding: 14px 30px; border: none;
-  border-radius: 11px; background: var(--accent); color: white;
-  font-family: inherit; font-size: 14.5px; font-weight: 600;
-  cursor: pointer; box-shadow: var(--accent-shadow);
-  transition: all .15s ease;
-}
-.ctaPrincipal:hover { background: var(--accent-hover); transform: translateY(-1px); }
-.ctaPrincipal:disabled {
-  background: oklch(80% 0.01 260); box-shadow: none;
-  cursor: not-allowed; transform: none;
-}
-
-.rodapeNota { font-size: 11.5px; color: var(--caption-text); margin-top: 14px; }
-
-/* — fluxo de passos — */
-
-.telaPasso {
-  min-height: 100vh; display: flex; flex-direction: column;
-  align-items: center; padding: 70px 24px 40px;
-  background: var(--page-bg);
-}
-
-.voltar {
-  position: absolute; top: 28px; left: 32px;
-  display: flex; align-items: center; gap: 8px;
-  background: none; border: none; cursor: pointer;
-  font-family: inherit; font-size: 12.5px; font-weight: 500;
-  color: var(--subtitle-text);
-}
-
-.progresso { display: flex; gap: 6px; margin-bottom: 56px; }
-
-.ponto {
-  width: 6px; height: 6px; border-radius: 3px;
-  background: var(--input-border); transition: all .3s ease;
-}
-.pontoPreenchido { background: var(--accent); }
-.pontoAtual { width: 22px; background: var(--accent); }
-
-.conteudoPasso {
-  width: 100%; max-width: 520px; text-align: center;
-  animation: fadeUp .4s ease both;
-}
-
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.eyebrow {
-  font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--accent); margin-bottom: 14px;
-}
-
-.perguntaPasso {
-  font-size: 28px; font-weight: 700; letter-spacing: -0.02em;
-  color: var(--greeting-text); margin: 0 0 36px;
-}
-
-.campoLinha {
-  width: 100%; text-align: center; border: none;
-  border-bottom: 2px solid var(--input-border); background: transparent;
-  font-family: inherit; font-size: 22px; font-weight: 600;
-  color: var(--page-text); padding: 8px 4px 14px; outline: none;
-}
-.campoLinha:focus { border-color: var(--accent); }
-
-.opcoesLinha {
-  display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
-}
-.opcoesColuna { display: flex; flex-direction: column; gap: 10px; }
-.opcoesGrade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-
-.opcao {
-  display: flex; align-items: center; gap: 10px;
-  padding: 14px 18px; border-radius: 12px;
-  border: 1.5px solid var(--card-border); background: var(--card-bg);
-  font-family: inherit; font-size: 13.5px; font-weight: 600;
-  color: var(--card-title-text); cursor: pointer;
-  transition: all .15s ease; text-align: left;
-}
-.opcao:hover { border-color: var(--accent); }
-.opcaoSelecionada { border-color: var(--accent); background: var(--accent-soft); }
-
-.opcaoCentralizada { justify-content: center; min-width: 84px; }
-
-.linhaValor {
-  display: flex; align-items: baseline; justify-content: center; gap: 8px;
-}
-.simboloMoeda { font-size: 22px; font-weight: 600; color: var(--subtitle-text); }
-
-.iconeConcluido {
-  width: 64px; height: 64px; border-radius: 20px;
-  background: oklch(60% 0.13 155 / 14%);
-  display: flex; align-items: center; justify-content: center;
-  margin: 0 auto 28px;
-  animation: popIn .4s cubic-bezier(.2, 1.4, .4, 1) both;
-}
-
-@keyframes popIn {
-  from { opacity: 0; transform: scale(0.85); }
-  to { opacity: 1; transform: scale(1); }
-}
-```
-
-- [ ] **Step 7: Criar `app/(onboarding)/onboarding/OnboardingFlow.tsx`**
+As classes repetidas dos passos ficam em constantes no topo do arquivo — os mesmos estilos aparecem em sete passos, e repetir a string em cada um seria fonte de divergência.
 
 ```tsx
 'use client'
@@ -2693,11 +2440,24 @@ import {
 } from '@/lib/onboarding/steps'
 import { MOEDAS, PAISES, DIAS_PAGAMENTO, OBJETIVOS } from '@/lib/finance/types'
 import type { Currency } from '@/lib/finance/money'
+import { cn } from '@/lib/utils/cn'
 import { salvarPerfil, type DadosOnboarding } from '../actions'
-import styles from './onboarding.module.css'
 
 /** Mesma união que a Server Action valida — evita divergência entre os dois. */
 type Objetivo = DadosOnboarding['objetivo']
+
+const EYEBROW =
+  'mb-3.5 text-[11px] font-semibold tracking-[0.08em] text-accent uppercase'
+const PERGUNTA =
+  'mb-9 text-[28px] font-bold tracking-[-0.02em] text-ink-strong'
+const CAMPO_LINHA =
+  'w-full border-0 border-b-2 border-field-line bg-transparent px-1 pt-2 pb-3.5 text-center text-[22px] font-semibold text-ink outline-none focus:border-accent'
+const CTA =
+  'mt-9 rounded-[11px] bg-accent px-8 py-3.5 text-sm font-semibold text-white shadow-accent transition-all hover:not-disabled:bg-accent-hover disabled:cursor-not-allowed disabled:bg-[oklch(80%_0.01_260)] disabled:shadow-none'
+const OPCAO =
+  'flex cursor-pointer items-center gap-2.5 rounded-xl border-[1.5px] border-line bg-surface px-4.5 py-3.5 text-left text-[13.5px] font-semibold text-ink transition-all hover:border-accent disabled:cursor-not-allowed disabled:opacity-50'
+const OPCAO_SELECIONADA = 'border-accent bg-accent-soft'
+const OPCAO_CENTRADA = 'min-w-21 justify-center'
 
 interface Estado {
   nome: string
@@ -2773,43 +2533,51 @@ export function OnboardingFlow() {
     MOEDAS.find((m) => m.code === estado.moedaBase)?.symbol ?? 'R$'
 
   return (
-    <div className={styles.telaPasso}>
+    <div className="relative flex min-h-screen flex-col items-center bg-canvas px-6 pt-[70px] pb-10">
       {passo !== 'concluido' && (
         <>
-          <button className={styles.voltar} onClick={voltar}>
+          <button
+            type="button"
+            onClick={voltar}
+            className="absolute top-7 left-8 cursor-pointer text-[12.5px] font-medium text-ink-soft"
+          >
             ← Voltar
           </button>
-          <div className={styles.progresso} role="progressbar"
-               aria-valuenow={indiceDoPasso(passo) + 1}
-               aria-valuemax={PASSOS.length}>
+          <div
+            role="progressbar"
+            aria-valuenow={indiceDoPasso(passo) + 1}
+            aria-valuemax={PASSOS.length}
+            className="mb-14 flex gap-1.5"
+          >
             {PASSOS.map((p, i) => (
               <span
                 key={p}
-                className={[
-                  styles.ponto,
-                  i <= indiceDoPasso(passo) ? styles.pontoPreenchido : '',
-                  i === indiceDoPasso(passo) ? styles.pontoAtual : '',
-                ].filter(Boolean).join(' ')}
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full bg-field-line transition-all duration-300',
+                  i <= indiceDoPasso(passo) && 'bg-accent',
+                  i === indiceDoPasso(passo) && 'w-5.5',
+                )}
               />
             ))}
           </div>
         </>
       )}
 
-      <div className={styles.conteudoPasso}>
+      <div className="w-full max-w-130 animate-fade-up text-center">
         {passo === 'nome' && (
           <>
-            <div className={styles.eyebrow}>Vamos nos conhecer</div>
-            <h1 className={styles.perguntaPasso}>Como podemos te chamar?</h1>
+            <div className={EYEBROW}>Vamos nos conhecer</div>
+            <h1 className={PERGUNTA}>Como podemos te chamar?</h1>
             <input
-              className={styles.campoLinha}
+              className={CAMPO_LINHA}
               placeholder="Seu nome"
               value={estado.nome}
               autoFocus
               onChange={(e) => setEstado((s) => ({ ...s, nome: e.target.value }))}
             />
             <button
-              className={styles.ctaPrincipal}
+              type="button"
+              className={CTA}
               disabled={!estado.nome.trim()}
               onClick={() => avancar()}
             >
@@ -2820,17 +2588,18 @@ export function OnboardingFlow() {
 
         {passo === 'moeda' && (
           <>
-            <div className={styles.eyebrow}>Moeda</div>
-            <h1 className={styles.perguntaPasso}>
-              Em qual moeda você pensa seu dinheiro?
-            </h1>
-            <div className={styles.opcoesLinha}>
+            <div className={EYEBROW}>Moeda</div>
+            <h1 className={PERGUNTA}>Em qual moeda você pensa seu dinheiro?</h1>
+            <div className="flex flex-wrap justify-center gap-2.5">
               {MOEDAS.map((moeda) => (
                 <button
                   key={moeda.code}
-                  className={`${styles.opcao} ${styles.opcaoCentralizada} ${
-                    estado.moedaBase === moeda.code ? styles.opcaoSelecionada : ''
-                  }`}
+                  type="button"
+                  className={cn(
+                    OPCAO,
+                    OPCAO_CENTRADA,
+                    estado.moedaBase === moeda.code && OPCAO_SELECIONADA,
+                  )}
                   onClick={() => selecionarEAvancar({ moedaBase: moeda.code })}
                 >
                   {moeda.symbol} {moeda.code}
@@ -2842,17 +2611,17 @@ export function OnboardingFlow() {
 
         {passo === 'pais' && (
           <>
-            <div className={styles.eyebrow}>Localização</div>
-            <h1 className={styles.perguntaPasso}>
-              {estado.nome}, onde você mora?
-            </h1>
-            <div className={styles.opcoesGrade}>
+            <div className={EYEBROW}>Localização</div>
+            <h1 className={PERGUNTA}>{estado.nome}, onde você mora?</h1>
+            <div className="grid grid-cols-2 gap-2.5">
               {PAISES.map((pais) => (
                 <button
                   key={pais.code}
-                  className={`${styles.opcao} ${
-                    estado.pais === pais.code ? styles.opcaoSelecionada : ''
-                  }`}
+                  type="button"
+                  className={cn(
+                    OPCAO,
+                    estado.pais === pais.code && OPCAO_SELECIONADA,
+                  )}
                   onClick={() => selecionarEAvancar({ pais: pais.code })}
                 >
                   <span>{pais.flag}</span> {pais.label}
@@ -2864,19 +2633,19 @@ export function OnboardingFlow() {
 
         {passo === 'objetivo' && (
           <>
-            <div className={styles.eyebrow}>Objetivo</div>
-            <h1 className={styles.perguntaPasso}>
-              Qual é o seu maior objetivo agora?
-            </h1>
-            <div className={styles.opcoesColuna}>
+            <div className={EYEBROW}>Objetivo</div>
+            <h1 className={PERGUNTA}>Qual é o seu maior objetivo agora?</h1>
+            <div className="flex flex-col gap-2.5">
               {OBJETIVOS.map((objetivo) => (
                 <button
                   key={objetivo.id}
-                  className={`${styles.opcao} ${
-                    estado.objetivo === objetivo.id ? styles.opcaoSelecionada : ''
-                  }`}
-                  onClick={() => selecionarEAvancar({ objetivo: objetivo.id })}
+                  type="button"
+                  className={cn(
+                    OPCAO,
+                    estado.objetivo === objetivo.id && OPCAO_SELECIONADA,
+                  )}
                   // `objetivo.id` já é da união correta: OBJETIVOS é `as const`
+                  onClick={() => selecionarEAvancar({ objetivo: objetivo.id })}
                 >
                   {objetivo.label}
                 </button>
@@ -2887,23 +2656,27 @@ export function OnboardingFlow() {
 
         {passo === 'salario' && (
           <>
-            <div className={styles.eyebrow}>Renda</div>
-            <h1 className={styles.perguntaPasso}>
-              Você recebe um salário mensal fixo?
-            </h1>
-            <div className={styles.opcoesLinha}>
+            <div className={EYEBROW}>Renda</div>
+            <h1 className={PERGUNTA}>Você recebe um salário mensal fixo?</h1>
+            <div className="flex flex-wrap justify-center gap-2.5">
               <button
-                className={`${styles.opcao} ${styles.opcaoCentralizada} ${
-                  estado.recebeSalarioFixo === true ? styles.opcaoSelecionada : ''
-                }`}
+                type="button"
+                className={cn(
+                  OPCAO,
+                  OPCAO_CENTRADA,
+                  estado.recebeSalarioFixo === true && OPCAO_SELECIONADA,
+                )}
                 onClick={() => selecionarSalario(true)}
               >
                 Sim
               </button>
               <button
-                className={`${styles.opcao} ${styles.opcaoCentralizada} ${
-                  estado.recebeSalarioFixo === false ? styles.opcaoSelecionada : ''
-                }`}
+                type="button"
+                className={cn(
+                  OPCAO,
+                  OPCAO_CENTRADA,
+                  estado.recebeSalarioFixo === false && OPCAO_SELECIONADA,
+                )}
                 onClick={() => selecionarSalario(false)}
               >
                 Não, é variável
@@ -2914,14 +2687,14 @@ export function OnboardingFlow() {
 
         {passo === 'valor' && (
           <>
-            <div className={styles.eyebrow}>Renda</div>
-            <h1 className={styles.perguntaPasso}>
-              Qual o valor aproximado do seu salário?
-            </h1>
-            <div className={styles.linhaValor}>
-              <span className={styles.simboloMoeda}>{simboloMoeda}</span>
+            <div className={EYEBROW}>Renda</div>
+            <h1 className={PERGUNTA}>Qual o valor aproximado do seu salário?</h1>
+            <div className="flex items-baseline justify-center gap-2">
+              <span className="text-[22px] font-semibold text-ink-soft">
+                {simboloMoeda}
+              </span>
               <input
-                className={styles.campoLinha}
+                className={cn(CAMPO_LINHA, 'w-55')}
                 placeholder="0,00"
                 inputMode="decimal"
                 value={estado.salarioAproximado}
@@ -2931,11 +2704,12 @@ export function OnboardingFlow() {
                 }
               />
             </div>
-            <div className={styles.rodapeNota}>
+            <div className="mt-2.5 text-[11.5px] text-ink-faint">
               Uma estimativa já ajuda — dá pra ajustar depois
             </div>
             <button
-              className={styles.ctaPrincipal}
+              type="button"
+              className={CTA}
               disabled={!estado.salarioAproximado.trim()}
               onClick={() => avancar()}
             >
@@ -2946,17 +2720,18 @@ export function OnboardingFlow() {
 
         {passo === 'pagamento' && (
           <>
-            <div className={styles.eyebrow}>Renda</div>
-            <h1 className={styles.perguntaPasso}>
-              Qual dia você costuma receber?
-            </h1>
-            <div className={styles.opcoesLinha}>
+            <div className={EYEBROW}>Renda</div>
+            <h1 className={PERGUNTA}>Qual dia você costuma receber?</h1>
+            <div className="flex flex-wrap justify-center gap-2.5">
               {DIAS_PAGAMENTO.map((dia) => (
                 <button
                   key={dia}
-                  className={`${styles.opcao} ${styles.opcaoCentralizada} ${
-                    estado.diaPagamento === dia ? styles.opcaoSelecionada : ''
-                  }`}
+                  type="button"
+                  className={cn(
+                    OPCAO,
+                    OPCAO_CENTRADA,
+                    estado.diaPagamento === dia && OPCAO_SELECIONADA,
+                  )}
                   onClick={() => selecionarEAvancar({ diaPagamento: dia })}
                 >
                   {dia}
@@ -2968,40 +2743,51 @@ export function OnboardingFlow() {
 
         {passo === 'conectar' && (
           <>
-            <div className={styles.eyebrow}>Quase lá</div>
-            <h1 className={styles.perguntaPasso}>
-              Quer conectar seus bancos agora?
-            </h1>
-            <div className={styles.opcoesColuna}>
-              <button className={styles.opcao} disabled title="Em breve">
+            <div className={EYEBROW}>Quase lá</div>
+            <h1 className={PERGUNTA}>Quer conectar seus bancos agora?</h1>
+            <div className="flex flex-col gap-2.5">
+              <button type="button" className={OPCAO} disabled title="Em breve">
                 Conectar bancos — em breve
               </button>
-              <button className={styles.opcao} onClick={concluir} disabled={pendente}>
+              <button
+                type="button"
+                className={OPCAO}
+                onClick={concluir}
+                disabled={pendente}
+              >
                 {pendente ? 'Salvando…' : 'Prefiro fazer isso depois'}
               </button>
             </div>
             {erro && (
-              <div className={styles.rodapeNota} role="alert">{erro}</div>
+              <div role="alert" className="mt-3.5 text-[11.5px] text-danger">
+                {erro}
+              </div>
             )}
           </>
         )}
 
         {passo === 'concluido' && (
           <>
-            <div className={styles.iconeConcluido}>
+            <div className="mx-auto mb-7 flex size-16 animate-pop-in items-center justify-center rounded-hero bg-[oklch(60%_0.13_155_/_14%)]">
               <svg width="30" height="30" viewBox="0 0 18 18" fill="none">
-                <path d="M4 9.5L7.2 12.7L14.5 5" stroke="oklch(45% 0.14 155)"
-                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  d="M4 9.5L7.2 12.7L14.5 5"
+                  stroke="oklch(45% 0.14 155)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </svg>
             </div>
-            <h1 className={styles.perguntaPasso}>Prontinho, {estado.nome}.</h1>
-            <p className={styles.subtituloGrande}>
+            <h1 className={PERGUNTA}>Prontinho, {estado.nome}.</h1>
+            <p className="mx-auto max-w-105 text-[14.5px] leading-relaxed text-ink-soft">
               Seu Echo já sabe o essencial sobre você. Quando quiser, é só
               conectar suas contas nas configurações para liberar todo o
               potencial dele.
             </p>
             <button
-              className={styles.ctaPrincipal}
+              type="button"
+              className={CTA}
               onClick={() => router.push('/dashboard')}
             >
               Ir para o Dashboard
@@ -3014,7 +2800,7 @@ export function OnboardingFlow() {
 }
 ```
 
-- [ ] **Step 8: Criar `app/(onboarding)/onboarding/page.tsx`**
+- [ ] **Step 7: Criar `app/(onboarding)/onboarding/page.tsx`**
 
 ```tsx
 import { OnboardingFlow } from './OnboardingFlow'
@@ -3024,12 +2810,12 @@ export default function OnboardingPage() {
 }
 ```
 
-- [ ] **Step 9: Verificar tipos e rodar a suíte**
+- [ ] **Step 8: Verificar tipos e rodar a suíte**
 
 Run: `npm run typecheck && npm test`
 Expected: sem erros de tipo, todos os testes passando.
 
-- [ ] **Step 10: Commit**
+- [ ] **Step 9: Commit**
 
 ```bash
 git add "app/(onboarding)"
@@ -3043,72 +2829,14 @@ git commit -m "feat: adiciona boas-vindas e fluxo de onboarding"
 Referência: `Dashboard v2.dc.html`, sidebar e estado "Esta área está em construção".
 
 **Files:**
-- Create: `app/(app)/layout.tsx`, `components/layout/Sidebar.tsx`, `components/layout/Sidebar.module.css`, `components/layout/EmConstrucao.tsx`
+- Create: `app/(app)/layout.tsx`, `components/layout/Sidebar.tsx`, `components/layout/EmConstrucao.tsx`
 - Create: `app/(app)/dashboard/page.tsx` e os placeholders de `transacoes`, `contas`, `cartoes`, `metas`, `relatorios`, `importacoes`, `norte`, `configuracoes`
 
 **Interfaces:**
-- Consumes: `auth`, `onboardingConcluido` de `lib/db/profile.ts`, `ThemeToggle`
+- Consumes: `auth`, `onboardingConcluido` de `lib/db/profile.ts`, `ThemeToggle`, `cn`
 - Produces: shell navegável; `<EmConstrucao titulo />`
 
-- [ ] **Step 1: Criar `components/layout/Sidebar.module.css`**
-
-```css
-.sidebar {
-  width: 248px; min-width: 248px; height: 100vh;
-  background: var(--side-bg); border-right: 1px solid var(--side-border);
-  display: flex; flex-direction: column; justify-content: space-between;
-  padding: 20px 14px; overflow-y: auto;
-  transition: background .2s ease, border-color .2s ease;
-}
-
-.topo { display: flex; flex-direction: column; gap: 26px; }
-
-.marca { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
-
-.logo {
-  width: 30px; height: 30px; border-radius: 9px;
-  background: linear-gradient(155deg, oklch(56% 0.16 275), oklch(60% 0.13 155));
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-
-.marcaNome {
-  font-size: 15px; font-weight: 700;
-  letter-spacing: -0.01em; color: var(--greeting-text);
-}
-
-.grupo { display: flex; flex-direction: column; gap: 2px; }
-
-.grupoTitulo {
-  font-size: 10px; font-weight: 600; letter-spacing: 0.09em;
-  text-transform: uppercase; color: var(--caption-text);
-  padding: 0 8px; margin-bottom: 6px;
-}
-
-.item {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 10px; border-radius: var(--radius-sm);
-  font-size: 13.5px; font-weight: 500;
-  color: var(--tab-inactive-text); text-decoration: none;
-  transition: all .15s ease;
-}
-.item:hover { background: var(--tab-inactive-bg); color: var(--page-text); }
-
-.itemAtivo {
-  background: var(--accent-soft); color: var(--accent); font-weight: 600;
-}
-.itemAtivo:hover { background: var(--accent-soft); color: var(--accent); }
-
-.rodape {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 8px; border-top: 1px solid var(--side-border); padding-top: 16px;
-}
-
-.conteudo { flex: 1; height: 100vh; overflow-y: auto; padding: 30px 40px 80px; }
-
-.layout { display: flex; height: 100vh; width: 100%; background: var(--page-bg); }
-```
-
-- [ ] **Step 2: Criar `components/layout/Sidebar.tsx`**
+- [ ] **Step 1: Criar `components/layout/Sidebar.tsx`**
 
 ```tsx
 'use client'
@@ -3116,7 +2844,12 @@ Referência: `Dashboard v2.dc.html`, sidebar e estado "Esta área está em const
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import styles from './Sidebar.module.css'
+import { cn } from '@/lib/utils/cn'
+
+const ITEM =
+  'flex items-center gap-2.5 rounded-nav px-2.5 py-[9px] text-[13.5px] font-medium text-tab-idle-ink transition-all hover:bg-tab-idle hover:text-ink'
+const ITEM_ATIVO =
+  'bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent'
 
 const GRUPOS = [
   {
@@ -3148,10 +2881,10 @@ export function Sidebar() {
   const pathname = usePathname()
 
   return (
-    <aside className={styles.sidebar}>
-      <div className={styles.topo}>
-        <div className={styles.marca}>
-          <div className={styles.logo}>
+    <aside className="flex h-screen w-62 min-w-62 flex-col justify-between overflow-y-auto border-r border-line-side bg-surface-side px-3.5 py-5 transition-colors">
+      <div className="flex flex-col gap-6.5">
+        <div className="flex items-center gap-2.5 px-2 py-1.5">
+          <div className="gradiente-marca flex size-[30px] shrink-0 items-center justify-center rounded-nav">
             <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
               <path
                 d="M9 2L10.5 7.5L16 9L10.5 10.5L9 16L7.5 10.5L2 9L7.5 7.5L9 2Z"
@@ -3159,20 +2892,22 @@ export function Sidebar() {
               />
             </svg>
           </div>
-          <div className={styles.marcaNome}>Echo</div>
+          <div className="text-[15px] font-bold tracking-[-0.01em] text-ink-strong">
+            Echo
+          </div>
         </div>
 
         {GRUPOS.map((grupo) => (
-          <div key={grupo.titulo} className={styles.grupo}>
-            <div className={styles.grupoTitulo}>{grupo.titulo}</div>
+          <div key={grupo.titulo} className="flex flex-col gap-0.5">
+            <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-[0.09em] text-ink-faint uppercase">
+              {grupo.titulo}
+            </div>
             {grupo.itens.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={pathname === item.href ? 'page' : undefined}
-                className={`${styles.item} ${
-                  pathname === item.href ? styles.itemAtivo : ''
-                }`}
+                className={cn(ITEM, pathname === item.href && ITEM_ATIVO)}
               >
                 {item.label}
               </Link>
@@ -3181,8 +2916,12 @@ export function Sidebar() {
         ))}
       </div>
 
-      <div className={styles.rodape}>
-        <Link href="/configuracoes" className={styles.item}>
+      <div className="flex items-center justify-between border-t border-line-side p-2 pt-4">
+        <Link
+          href="/configuracoes"
+          aria-current={pathname === '/configuracoes' ? 'page' : undefined}
+          className={cn(ITEM, pathname === '/configuracoes' && ITEM_ATIVO)}
+        >
           Configurações
         </Link>
         <ThemeToggle />
@@ -3192,7 +2931,7 @@ export function Sidebar() {
 }
 ```
 
-- [ ] **Step 3: Criar `components/layout/EmConstrucao.tsx`**
+- [ ] **Step 2: Criar `components/layout/EmConstrucao.tsx`**
 
 Texto copiado do design: "Esta área está em construção" / "Em breve você poderá gerenciar isso por aqui."
 
@@ -3200,24 +2939,14 @@ Texto copiado do design: "Esta área está em construção" / "Em breve você po
 export function EmConstrucao({ titulo }: { titulo: string }) {
   return (
     <div>
-      <h1
-        style={{
-          fontSize: 24, fontWeight: 700, letterSpacing: '-0.022em',
-          color: 'var(--greeting-text)', margin: 0,
-        }}
-      >
+      <h1 className="text-2xl font-bold tracking-[-0.022em] text-ink-strong">
         {titulo}
       </h1>
-      <div
-        style={{
-          marginTop: 60, display: 'flex', flexDirection: 'column',
-          alignItems: 'center', gap: 8, textAlign: 'center',
-        }}
-      >
-        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--card-title-text)' }}>
+      <div className="mt-15 flex flex-col items-center gap-2 text-center">
+        <div className="text-[15px] font-semibold text-ink">
           Esta área está em construção
         </div>
-        <div style={{ fontSize: 13, color: 'var(--subtitle-text)' }}>
+        <div className="text-[13px] text-ink-soft">
           Em breve você poderá gerenciar isso por aqui.
         </div>
       </div>
@@ -3226,14 +2955,13 @@ export function EmConstrucao({ titulo }: { titulo: string }) {
 }
 ```
 
-- [ ] **Step 4: Criar `app/(app)/layout.tsx`**
+- [ ] **Step 3: Criar `app/(app)/layout.tsx`**
 
 ```tsx
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { onboardingConcluido } from '@/lib/db/profile'
 import { Sidebar } from '@/components/layout/Sidebar'
-import styles from '@/components/layout/Sidebar.module.css'
 
 export default async function AppLayout({
   children,
@@ -3250,15 +2978,17 @@ export default async function AppLayout({
   }
 
   return (
-    <div className={styles.layout}>
+    <div className="flex h-screen w-full bg-canvas">
       <Sidebar />
-      <main className={styles.conteudo}>{children}</main>
+      <main className="h-screen flex-1 overflow-y-auto px-10 pt-7.5 pb-20">
+        {children}
+      </main>
     </div>
   )
 }
 ```
 
-- [ ] **Step 5: Criar as páginas do shell**
+- [ ] **Step 4: Criar as páginas do shell**
 
 Criar `app/(app)/dashboard/page.tsx`:
 
@@ -3283,7 +3013,7 @@ Repetir o mesmo arquivo para cada rota, trocando apenas o título:
 | `app/(app)/norte/page.tsx` | `Norte` |
 | `app/(app)/configuracoes/page.tsx` | `Configurações` |
 
-- [ ] **Step 6: Remover a página raiz padrão do Next**
+- [ ] **Step 5: Remover a página raiz padrão do Next**
 
 Substituir `app/page.tsx` por um redirecionamento:
 
@@ -3295,12 +3025,12 @@ export default function Home() {
 }
 ```
 
-- [ ] **Step 7: Verificar manualmente**
+- [ ] **Step 6: Verificar manualmente**
 
 Run: `npm run dev`
-Expected: `/` redireciona para `/dashboard`; sem sessão, cai em `/login`. Depois de criar conta e concluir o onboarding, o shell aparece com sidebar navegável e o toggle de tema alterando claro/escuro em todas as áreas.
+Expected: `/` redireciona para `/dashboard`; sem sessão, cai em `/login`. Depois de criar conta e concluir o onboarding, o shell aparece com sidebar navegável e o toggle de tema alterando claro/escuro em todas as áreas — sem nenhuma classe `dark:` no código.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add "app/(app)" app/page.tsx components/layout
