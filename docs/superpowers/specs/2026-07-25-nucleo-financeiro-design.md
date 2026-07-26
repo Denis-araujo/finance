@@ -74,9 +74,10 @@ O campo "Data" do modal usa placeholder `DD/MM` (sem ano) — ambíguo para lan�
 Nenhuma mudança. Reaproveita `Account`, `Category`, `Transaction` como definidos em `prisma/schema.prisma` (Fundação, Task 3). Pontos relevantes já modelados que a UI precisa respeitar:
 
 - `Transaction.accountId` XOR `Transaction.creditCardId` — reflete o sub-filtro de cartão do modal (se a conta escolhida tem cartões, mostra chips extras; selecionar um cartão troca o destino da transação).
-- `Category.tipo` — os chips de categoria no modal só mostram categorias compatíveis com o tipo escolhido (Receita/Despesa).
-- `Transaction.valor` sempre positivo, sinal vem de `tipo` — `parseMoney`/`formatMoney` de `lib/finance/money.ts` (já existe) fazem a conversão do campo "Valor (R$)".
+- `Category.tipo` — os chips de categoria no modal mostram categorias compatíveis com o tipo escolhido, tanto Receita quanto Despesa (a checagem de compatibilidade é reforçada no `lib/db/`, não só na UI — ver seção 6).
+- `Transaction.valor` sempre positivo, sinal vem de `tipo` — `parseMoney`/`formatMoney` de `lib/finance/money.ts` (já existe) fazem a conversão do campo "Valor". A moeda usada no parse é a da conta/cartão de destino escolhido (não a `moedaBase` do usuário) — evita interpretar o valor na moeda errada quando a conta selecionada não é a moeda padrão do perfil.
 - `Transaction.status` — toda transação criada manualmente nasce `CONFIRMADA` (a regra de `PENDENTE_REVISAO` é só para importação, fora de escopo aqui).
+- `Account.saldoAtual` é mantido como o saldo corrente de fato: `createTransaction` ajusta esse campo atomicamente (mesma transação de banco do insert) quando a transação pertence a uma conta — soma para receita, subtrai para despesa. Transações de cartão não tocam `saldoAtual` (fatura é conceito de sub-projeto futuro). Sem isso, "Saldo consolidado" em Contas ficaria congelado no valor do seed.
 
 ## 5. Seed de dados de teste
 
