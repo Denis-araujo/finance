@@ -18,8 +18,8 @@ interface NovaTransacaoModalProps {
 
 type Destino = { tipo: 'conta'; accountId: string } | { tipo: 'cartao'; creditCardId: string }
 
-const CHIP_BASE = 'rounded-full px-3 py-1.5 text-[12.5px] cursor-pointer transition-colors'
-const CHIP_ATIVO = 'bg-accent-soft font-semibold text-accent'
+const CHIP_BASE = 'rounded-full px-3.5 py-1.75 text-[12.5px] cursor-pointer transition-colors'
+const CHIP_ATIVO = 'bg-accent font-semibold text-white'
 const CHIP_INATIVO = 'bg-field text-ink-soft'
 
 function hoje(): string {
@@ -111,11 +111,11 @@ export function NovaTransacaoModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Nova transação"
-        className="flex w-full max-w-105 flex-col gap-4 rounded-[16px] border border-line bg-surface p-6 shadow-card"
+        className="flex w-full max-w-125 flex-col gap-5 rounded-[16px] border border-line bg-surface p-7 shadow-card"
       >
-        <div className="text-base font-bold text-ink-strong">Nova transação</div>
+        <div className="text-lg font-bold text-ink-strong">Nova transação</div>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2.5">
           {(['DESPESA', 'RECEITA'] as const).map((opcao) => (
             <button
               key={opcao}
@@ -125,7 +125,7 @@ export function NovaTransacaoModal({
                 setCategoryId(null)
               }}
               className={cn(
-                'flex-1 rounded-[9px] px-3 py-2 text-center text-[13px] cursor-pointer transition-colors',
+                'flex-1 rounded-[9px] px-4 py-3 text-center text-[13.5px] cursor-pointer transition-colors',
                 tipo === opcao ? CHIP_ATIVO : CHIP_INATIVO,
               )}
             >
@@ -143,7 +143,7 @@ export function NovaTransacaoModal({
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
             placeholder="Ex: Mercado, Uber, Freela"
-            className="rounded-[9px] border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+            className="rounded-[9px] border border-field-line bg-field px-4 py-3 text-[14px] text-ink outline-none focus:border-accent"
           />
         </div>
 
@@ -158,7 +158,7 @@ export function NovaTransacaoModal({
               value={valor}
               onChange={(e) => setValor(e.target.value)}
               placeholder={placeholderValor}
-              className="rounded-[9px] border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+              className="rounded-[9px] border border-field-line bg-field px-4 py-3 text-[14px] text-ink outline-none focus:border-accent"
             />
           </div>
           <div className="flex flex-1 flex-col gap-1.5">
@@ -169,7 +169,7 @@ export function NovaTransacaoModal({
               type="date"
               value={data}
               onChange={(e) => setData(e.target.value)}
-              className="rounded-[9px] border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+              className="rounded-[9px] border border-field-line bg-field px-4 py-3 text-[14px] text-ink outline-none focus:border-accent"
             />
           </div>
         </div>
@@ -261,7 +261,7 @@ export function NovaTransacaoModal({
           <button
             type="button"
             onClick={fechar}
-            className="cursor-pointer rounded-[9px] border border-line px-4 py-2 text-[13px] font-semibold text-ink"
+            className="cursor-pointer rounded-[9px] border border-line px-5 py-2.75 text-[13.5px] font-semibold text-ink"
           >
             Cancelar
           </button>
@@ -269,7 +269,7 @@ export function NovaTransacaoModal({
             type="button"
             onClick={confirmar}
             disabled={pending}
-            className="cursor-pointer rounded-[9px] bg-accent px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-[9px] bg-accent px-5 py-2.75 text-[13.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? 'Adicionando...' : 'Adicionar'}
           </button>
