@@ -201,7 +201,10 @@ export function NovaTransacaoModal({
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setDestino({ tipo: 'conta', accountId: c.id })}
+                onClick={() => {
+                  setDestino({ tipo: 'conta', accountId: c.id })
+                  setValor('')
+                }}
                 className={cn(
                   CHIP_BASE,
                   destino?.tipo === 'conta' && destino.accountId === c.id ? CHIP_ATIVO : CHIP_INATIVO,
@@ -222,7 +225,10 @@ export function NovaTransacaoModal({
                   <button
                     key={cartao.id}
                     type="button"
-                    onClick={() => setDestino({ tipo: 'cartao', creditCardId: cartao.id })}
+                    onClick={() => {
+                      setDestino({ tipo: 'cartao', creditCardId: cartao.id })
+                      setValor('')
+                    }}
                     className={cn(
                       CHIP_BASE,
                       destino?.tipo === 'cartao' && destino.creditCardId === cartao.id

@@ -159,6 +159,36 @@ describe('NovaTransacaoModal', () => {
     )
   })
 
+  it('limpa o valor digitado ao trocar de conta para uma com moeda diferente', async () => {
+    vi.mocked(criarTransacao).mockResolvedValue({ ok: true })
+    const contaEmDolar = conta({ id: 'acc-2', nome: 'Conta US', moeda: 'USD' })
+
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[conta(), contaEmDolar]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Mercado, Uber, Freela'), {
+      target: { value: 'Assinatura' },
+    })
+    // Usuário digita o valor em BRL (vírgula decimal) antes de escolher a conta.
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '150,00' } })
+    // Só então escolhe uma conta em outra moeda: o valor antigo não pode ser
+    // reaproveitado, senão "150,00" seria interpretado como 15000 em USD.
+    fireEvent.click(screen.getByRole('button', { name: 'Conta US' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+
+    await waitFor(() => expect(criarTransacao).toHaveBeenCalled())
+    expect(criarTransacao).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'acc-2', moeda: 'USD', valor: '' }),
+    )
+  })
+
   it('mostra sub-chips de cartão quando a conta selecionada tem cartão', () => {
     const contaComCartao = conta({
       creditCards: [
@@ -223,9 +253,11 @@ describe('NovaTransacaoModal', () => {
     fireEvent.change(screen.getByPlaceholderText('Ex: Mercado, Uber, Freela'), {
       target: { value: 'Supermercado' },
     })
-    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '150,00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Alimentação' }))
     fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    // O valor é digitado depois de escolher a conta: selecionar a conta
+    // limpa o campo (ver teste de troca de moeda acima).
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '150,00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
 
     await waitFor(() => expect(onFechar).toHaveBeenCalled())
