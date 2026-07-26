@@ -73,9 +73,12 @@ test('cria uma transação, ela aparece na lista e o filtro de busca funciona', 
   await page.getByRole('button', { name: '+ Nova transação' }).click()
   const modal = page.getByRole('dialog', { name: 'Nova transação' })
   await modal.getByPlaceholder('Ex: Mercado, Uber, Freela').fill('Supermercado')
-  await modal.getByPlaceholder('0,00').fill('150,00')
   await modal.getByRole('button', { name: 'Alimentação' }).click()
   await modal.getByRole('button', { name: 'Conta corrente' }).click()
+  // Preenche o valor só depois de escolher a conta: selecionar conta/cartão
+  // limpa o campo Valor (evita reinterpretar um número já digitado sob a
+  // moeda errada quando a conta escolhida tem moeda diferente da moedaBase).
+  await modal.getByPlaceholder('0,00').fill('150,00')
   await modal.getByRole('button', { name: 'Adicionar' }).click()
 
   await expect(page.getByText('Supermercado')).toBeVisible()
