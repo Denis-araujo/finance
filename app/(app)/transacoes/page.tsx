@@ -1,5 +1,26 @@
-import { EmConstrucao } from '@/components/layout/EmConstrucao'
+import { auth } from '@/lib/auth'
+import { getProfile } from '@/lib/db/profile'
+import { listTransactions } from '@/lib/db/transactions'
+import { listCategories } from '@/lib/db/categories'
+import { listAccounts } from '@/lib/db/accounts'
+import { TransacoesView } from './TransacoesView'
 
-export default function TransacoesPage() {
-  return <EmConstrucao titulo="Transações" />
+export default async function TransacoesPage() {
+  const userId = (await auth())!.user!.id!
+
+  const [transacoes, categorias, contas, perfil] = await Promise.all([
+    listTransactions(userId),
+    listCategories(userId),
+    listAccounts(userId),
+    getProfile(userId),
+  ])
+
+  return (
+    <TransacoesView
+      transacoesIniciais={transacoes}
+      categorias={categorias}
+      contas={contas}
+      moedaBase={perfil!.moedaBase}
+    />
+  )
 }

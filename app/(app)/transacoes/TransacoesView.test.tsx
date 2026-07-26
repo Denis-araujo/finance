@@ -1,0 +1,177 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import type { Category } from '@prisma/client'
+import type { TransacaoComRelacoes } from '@/lib/db/transactions'
+import type { ContaComCartoes } from '@/lib/db/accounts'
+import { TransacoesView } from './TransacoesView'
+import { recategorizarTransacao } from './actions'
+
+vi.mock('./actions', () => ({
+  recategorizarTransacao: vi.fn().mockResolvedValue({ ok: true }),
+  criarTransacao: vi.fn().mockResolvedValue({ ok: true }),
+}))
+
+function categoria(overrides: Partial<Category> = {}): Category {
+  return {
+    id: 'cat-1',
+    userId: 'u1',
+    nome: 'Alimentação',
+    icone: '🍽️',
+    cor: 'oklch(58% 0.16 25)',
+    tipo: 'DESPESA',
+    parentId: null,
+    ...overrides,
+  }
+}
+
+function conta(overrides: Partial<ContaComCartoes> = {}): ContaComCartoes {
+  return {
+    id: 'acc-1',
+    userId: 'u1',
+    nome: 'Conta corrente',
+    instituicao: 'Nubank',
+    tipo: 'CORRENTE',
+    moeda: 'BRL',
+    saldoAtual: 100_000,
+    arquivada: false,
+    criadoEm: new Date('2026-01-01'),
+    creditCards: [],
+    ...overrides,
+  }
+}
+
+function transacao(overrides: Partial<TransacaoComRelacoes> = {}): TransacaoComRelacoes {
+  const cat = overrides.category ?? categoria()
+  return {
+    id: overrides.id ?? 'tx-1',
+    userId: 'u1',
+    data: new Date('2026-07-25'),
+    valor: 1000,
+    descricao: 'Mercado',
+    tipo: 'DESPESA',
+    status: 'CONFIRMADA',
+    origem: 'MANUAL',
+    accountId: 'acc-1',
+    creditCardId: null,
+    categoryId: cat.id,
+    installmentId: null,
+    importId: null,
+    transferId: null,
+    criadoEm: new Date('2026-07-25'),
+    category: cat,
+    account: conta(),
+    creditCard: null,
+    ...overrides,
+  }
+}
+
+describe('TransacoesView', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lista as transações', () => {
+    render(
+      <TransacoesView
+        transacoesIniciais={[transacao()]}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+    expect(screen.getByText('Mercado')).toBeInTheDocument()
+  })
+
+  it('filtra pela busca em tempo real', () => {
+    render(
+      <TransacoesView
+        transacoesIniciais={[
+          transacao({ id: 'a', descricao: 'Mercado Extra' }),
+          transacao({ id: 'b', descricao: 'Uber' }),
+        ]}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Buscar por descrição...'), {
+      target: { value: 'uber' },
+    })
+
+    expect(screen.queryByText('Mercado Extra')).not.toBeInTheDocument()
+    expect(screen.getByText('Uber')).toBeInTheDocument()
+  })
+
+  it('filtra por chip de categoria', () => {
+    const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
+    const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
+    render(
+      <TransacoesView
+        transacoesIniciais={[
+          transacao({
+            id: 'a',
+            descricao: 'Mercado',
+            category: alimentacao,
+            categoryId: alimentacao.id,
+          }),
+          transacao({
+            id: 'b',
+            descricao: 'Uber',
+            category: transporte,
+            categoryId: transporte.id,
+          }),
+        ]}
+        categorias={[alimentacao, transporte]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Transporte' }))
+
+    expect(screen.queryByText('Mercado')).not.toBeInTheDocument()
+    expect(screen.getByText('Uber')).toBeInTheDocument()
+  })
+
+  it('mostra estado vazio e permite limpar filtros', () => {
+    render(
+      <TransacoesView
+        transacoesIniciais={[transacao({ descricao: 'Mercado' })]}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Buscar por descrição...'), {
+      target: { value: 'nada-corresponde' },
+    })
+    expect(
+      screen.getByText('Nenhuma transação encontrada com esses filtros.'),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.getByText('Mercado')).toBeInTheDocument()
+  })
+
+  it('permite recategorizar uma transação pelo dropdown da linha', () => {
+    const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
+    const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
+    render(
+      <TransacoesView
+        transacoesIniciais={[
+          transacao({ descricao: 'Uber', category: transporte, categoryId: transporte.id }),
+        ]}
+        categorias={[alimentacao, transporte]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar categoria de Uber' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Categorizar Uber como Alimentação' }),
+    )
+
+    expect(recategorizarTransacao).toHaveBeenCalledWith('tx-1', 'cat-alimentacao')
+  })
+})
