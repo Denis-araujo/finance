@@ -3,10 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/db/profile', () => ({
   upsertProfile: vi.fn(),
 }))
+vi.mock('@/lib/db/categories', () => ({
+  createDefaultCategories: vi.fn(),
+}))
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { upsertProfile } from '@/lib/db/profile'
+import { createDefaultCategories } from '@/lib/db/categories'
 import { auth } from '@/lib/auth'
 import { salvarPerfil } from './actions'
 
@@ -64,5 +68,11 @@ describe('salvarPerfil', () => {
 
     const args = vi.mocked(upsertProfile).mock.calls[0][1]
     expect(args.onboardingConcluido).toBe(true)
+  })
+
+  it('cria as categorias padrão para o usuário da sessão', async () => {
+    await salvarPerfil(dadosValidos)
+
+    expect(createDefaultCategories).toHaveBeenCalledWith('u1')
   })
 })

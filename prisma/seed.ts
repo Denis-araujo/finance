@@ -1,4 +1,5 @@
 import { prisma } from '../lib/db/client'
+import { createDefaultCategories } from '../lib/db/categories'
 
 async function main() {
   const email = process.argv[2]
@@ -44,20 +45,11 @@ async function main() {
     },
   })
 
-  const categoriasSeed = [
-    { nome: 'Salário', icone: '💰', cor: 'oklch(60% 0.13 155)', tipo: 'RECEITA' as const },
-    { nome: 'Freelance', icone: '💻', cor: 'oklch(56% 0.16 275)', tipo: 'RECEITA' as const },
-    { nome: 'Alimentação', icone: '🍽️', cor: 'oklch(58% 0.16 25)', tipo: 'DESPESA' as const },
-    { nome: 'Transporte', icone: '🚗', cor: 'oklch(50% 0.13 70)', tipo: 'DESPESA' as const },
-    { nome: 'Moradia', icone: '🏠', cor: 'oklch(56% 0.16 275)', tipo: 'DESPESA' as const },
-    { nome: 'Lazer', icone: '🎮', cor: 'oklch(60% 0.13 155)', tipo: 'DESPESA' as const },
-    { nome: 'Saúde', icone: '🏥', cor: 'oklch(58% 0.16 25)', tipo: 'DESPESA' as const },
-    { nome: 'Assinaturas', icone: '📱', cor: 'oklch(50% 0.13 70)', tipo: 'DESPESA' as const },
-  ]
-
-  const categorias = await Promise.all(
-    categoriasSeed.map((c) => prisma.category.create({ data: { userId: user.id, ...c } })),
-  )
+  // createDefaultCategories é idempotente: se o usuário já concluiu o
+  // onboarding (o caminho normal antes de rodar este script), as categorias
+  // padrão já existem e isso vira um no-op — sem duplicar.
+  await createDefaultCategories(user.id)
+  const categorias = await prisma.category.findMany({ where: { userId: user.id } })
 
   const salario = categorias.find((c) => c.nome === 'Salário')!
   const alimentacao = categorias.find((c) => c.nome === 'Alimentação')!

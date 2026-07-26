@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { upsertProfile } from '@/lib/db/profile'
+import { createDefaultCategories } from '@/lib/db/categories'
 import { auth } from '@/lib/auth'
 import { parseMoney } from '@/lib/finance/money'
 
@@ -52,6 +53,7 @@ export async function salvarPerfil(dados: DadosOnboarding): Promise<Resultado> {
   }
 
   await upsertProfile(sessao.user.id, campos)
+  await createDefaultCategories(sessao.user.id)
 
   revalidatePath('/dashboard')
   return { ok: true }
