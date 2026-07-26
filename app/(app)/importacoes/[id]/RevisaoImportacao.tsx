@@ -15,12 +15,16 @@ interface RevisaoImportacaoProps {
   importacao: ImportComLinhas
   categorias: Category[]
   moedaBase: Currency
+  duplicadas?: number
+  malformadas?: number
 }
 
 export function RevisaoImportacao({
   importacao,
   categorias,
   moedaBase,
+  duplicadas = 0,
+  malformadas = 0,
 }: RevisaoImportacaoProps) {
   const router = useRouter()
   const [categorizando, setCategorizando] = useState<string | null>(null)
@@ -79,7 +83,7 @@ export function RevisaoImportacao({
             {importacao.totalRevisao > 0 && ` · ${importacao.totalRevisao} sem categoria`}
           </p>
         </div>
-        {!concluida && importacao.transactions.length > 0 && (
+        {!concluida && (
           <button
             type="button"
             onClick={confirmar}
@@ -90,6 +94,19 @@ export function RevisaoImportacao({
           </button>
         )}
       </header>
+
+      {(duplicadas > 0 || malformadas > 0) && (
+        <div className="rounded-card border border-line bg-field p-4 text-[12.5px] text-ink-soft">
+          {duplicadas > 0 &&
+            (duplicadas === 1
+              ? '1 linha duplicada foi ignorada. '
+              : `${duplicadas} linhas duplicadas foram ignoradas. `)}
+          {malformadas > 0 &&
+            (malformadas === 1
+              ? '1 linha não pôde ser lida.'
+              : `${malformadas} linhas não puderam ser lidas.`)}
+        </div>
+      )}
 
       {concluida && (
         <div className="rounded-card border border-line bg-surface p-5 text-[13.5px] text-ink-soft shadow-card">

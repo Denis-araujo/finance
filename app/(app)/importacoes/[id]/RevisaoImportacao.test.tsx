@@ -173,4 +173,45 @@ describe('RevisaoImportacao', () => {
 
     expect(screen.getByText('Nenhuma linha para revisar.')).toBeInTheDocument()
   })
+
+  it('ainda oferece confirmar importação quando todas as linhas foram excluídas', () => {
+    // Regressão: o import fica AGUARDANDO_REVISAO com 0 linhas quando o
+    // usuário exclui todas durante a revisão. Sem o botão, não haveria
+    // como sair desse estado (ver `createImportComLinhas`, que evita o
+    // mesmo problema para importações que já nascem vazias).
+    render(
+      <RevisaoImportacao
+        importacao={importacao({ status: 'AGUARDANDO_REVISAO', transactions: [] })}
+        categorias={[categoria()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Confirmar importação' })).toBeInTheDocument()
+  })
+
+  it('mostra o aviso de duplicadas e malformadas quando informados', () => {
+    render(
+      <RevisaoImportacao
+        importacao={importacao()}
+        categorias={[categoria()]}
+        moedaBase="BRL"
+        duplicadas={3}
+        malformadas={1}
+      />,
+    )
+
+    expect(
+      screen.getByText('3 linhas duplicadas foram ignoradas. 1 linha não pôde ser lida.'),
+    ).toBeInTheDocument()
+  })
+
+  it('não mostra aviso quando duplicadas e malformadas são zero ou ausentes', () => {
+    render(
+      <RevisaoImportacao importacao={importacao()} categorias={[categoria()]} moedaBase="BRL" />,
+    )
+
+    expect(screen.queryByText(/foram ignoradas/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/não pôde ser lida/)).not.toBeInTheDocument()
+  })
 })

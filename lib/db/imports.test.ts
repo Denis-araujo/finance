@@ -303,6 +303,37 @@ describe('lib/db/imports (integração)', () => {
     expect(saldoFinal).toBe(saldoDepoisDaPrimeira)
   })
 
+  it('confirmImport confirma um import esvaziado durante a revisão (todas as linhas excluídas)', async () => {
+    // Regressão: diferente do import que já nasce com 0 linhas (nasce
+    // CONCLUIDA), um import esvaziado por `deleteImportRow` durante a
+    // revisão continua AGUARDANDO_REVISAO. `confirmImport` precisa aceitar
+    // esse caso e simplesmente não ajustar saldo, já que não sobrou linha.
+    const importId = await createImportComLinhas({
+      userId: userA,
+      nomeArquivo: 'esvaziado-na-revisao.csv',
+      formato: 'csv',
+      destino: { accountId: contaA },
+      totalLinhas: 1,
+      linhas: [
+        { data: new Date('2026-10-07'), valor: 1_500, descricao: 'Será excluída', tipo: 'DESPESA', categoryId: null },
+      ],
+    })
+    const registro = await getImportComLinhas(importId, userA)
+    expect(await deleteImportRow(registro!.transactions[0].id, userA)).toBe(true)
+
+    const antesDeConfirmar = await getImportComLinhas(importId, userA)
+    expect(antesDeConfirmar!.status).toBe('AGUARDANDO_REVISAO')
+    expect(antesDeConfirmar!.transactions).toHaveLength(0)
+    const saldoAntes = (await prisma.account.findUniqueOrThrow({ where: { id: contaA } })).saldoAtual
+
+    expect(await confirmImport(importId, userA)).toBe(true)
+
+    const depois = await getImportComLinhas(importId, userA)
+    expect(depois!.status).toBe('CONCLUIDA')
+    const saldoDepois = (await prisma.account.findUniqueOrThrow({ where: { id: contaA } })).saldoAtual
+    expect(saldoDepois).toBe(saldoAntes)
+  })
+
   it('confirmImport recusa import de outro usuário', async () => {
     const importId = await createImportComLinhas({
       userId: userA,
