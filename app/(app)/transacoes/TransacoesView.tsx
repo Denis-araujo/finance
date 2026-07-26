@@ -14,6 +14,7 @@ import type { TransacaoComRelacoes } from '@/lib/db/transactions'
 import type { ContaComCartoes } from '@/lib/db/accounts'
 import type { Category, Currency } from '@prisma/client'
 import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 import { recategorizarTransacao } from './actions'
 import { NovaTransacaoModal } from './NovaTransacaoModal'
 
@@ -22,6 +23,8 @@ interface TransacoesViewProps {
   categorias: Category[]
   contas: ContaComCartoes[]
   moedaBase: Currency
+  nomeUsuario: string
+  email: string
 }
 
 const CHIP_BASE =
@@ -34,6 +37,8 @@ export function TransacoesView({
   categorias,
   contas,
   moedaBase,
+  nomeUsuario,
+  email,
 }: TransacoesViewProps) {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS)
   const [modalAberto, setModalAberto] = useState(false)
@@ -66,21 +71,21 @@ export function TransacoesView({
 
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-[-0.022em] text-ink-strong">Transações</h1>
-          <p className="mt-0.5 text-sm text-ink-soft">
-            Busque, filtre e categorize seus lançamentos
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setModalAberto(true)}
-          className="cursor-pointer rounded-control border border-line bg-surface px-4.5 py-2.5 text-[13.5px] font-semibold text-ink"
-        >
-          + Nova transação
-        </button>
-      </header>
+      <CabecalhoPagina
+        titulo="Transações"
+        subtitulo="Busque, filtre e categorize seus lançamentos"
+        nomeUsuario={nomeUsuario}
+        email={email}
+        acoes={
+          <button
+            type="button"
+            onClick={() => setModalAberto(true)}
+            className="cursor-pointer rounded-control border border-line bg-surface px-4.5 py-2.5 text-[13.5px] font-semibold text-ink"
+          >
+            + Nova transação
+          </button>
+        }
+      />
 
       <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5.5 shadow-card">
         <input

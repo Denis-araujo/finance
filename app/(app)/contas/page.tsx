@@ -6,9 +6,11 @@ import { formatMoney } from '@/lib/finance/money'
 import { computeTotals, isSameMonth } from '@/lib/finance/transactions'
 import { hojeLocal } from '@/lib/utils/hojeLocal'
 import { Card, CardEyebrow } from '@/components/ui/Card'
+import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 
 export default async function ContasPage() {
-  const userId = (await auth())!.user!.id!
+  const sessao = (await auth())!
+  const userId = sessao.user!.id!
 
   const [contas, transacoes, perfil] = await Promise.all([
     listAccounts(userId),
@@ -23,22 +25,22 @@ export default async function ContasPage() {
 
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-[-0.022em] text-ink-strong">Contas</h1>
-          <p className="mt-0.5 text-sm text-ink-soft">
-            Visão consolidada de onde seu dinheiro está
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled
-          title="Em breve"
-          className="cursor-not-allowed rounded-control border border-line px-4.5 py-2.5 text-[13.5px] font-semibold text-ink-faint opacity-50"
-        >
-          + Conectar conta
-        </button>
-      </header>
+      <CabecalhoPagina
+        titulo="Contas"
+        subtitulo="Visão consolidada de onde seu dinheiro está"
+        nomeUsuario={perfil!.nome}
+        email={sessao.user!.email ?? ''}
+        acoes={
+          <button
+            type="button"
+            disabled
+            title="Em breve"
+            className="cursor-not-allowed rounded-control border border-line px-4.5 py-2.5 text-[13.5px] font-semibold text-ink-faint opacity-50"
+          >
+            + Conectar conta
+          </button>
+        }
+      />
 
       <section className="flex flex-col gap-3">
         <CardEyebrow>Resumo financeiro</CardEyebrow>

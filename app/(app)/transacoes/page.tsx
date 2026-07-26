@@ -6,7 +6,8 @@ import { listAccounts } from '@/lib/db/accounts'
 import { TransacoesView } from './TransacoesView'
 
 export default async function TransacoesPage() {
-  const userId = (await auth())!.user!.id!
+  const sessao = (await auth())!
+  const userId = sessao.user!.id!
 
   const [transacoes, categorias, contas, perfil] = await Promise.all([
     listTransactions(userId),
@@ -21,6 +22,8 @@ export default async function TransacoesPage() {
       categorias={categorias}
       contas={contas}
       moedaBase={perfil!.moedaBase}
+      nomeUsuario={perfil!.nome}
+      email={sessao.user!.email ?? ''}
     />
   )
 }

@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import type { Category } from '@prisma/client'
 import type { TransacaoComRelacoes } from '@/lib/db/transactions'
 import type { ContaComCartoes } from '@/lib/db/accounts'
+import { ThemeProvider } from '@/components/ui/ThemeProvider'
 import { TransacoesView } from './TransacoesView'
 import { recategorizarTransacao } from './actions'
 
@@ -10,6 +12,24 @@ vi.mock('./actions', () => ({
   recategorizarTransacao: vi.fn().mockResolvedValue({ ok: true }),
   criarTransacao: vi.fn().mockResolvedValue({ ok: true }),
 }))
+vi.mock('@/app/(app)/actions', () => ({ sair: vi.fn() }))
+
+/** CabecalhoPagina precisa do ThemeProvider (useTheme) e das props de usuário. */
+function renderView(props: Partial<ComponentProps<typeof TransacoesView>> = {}) {
+  return render(
+    <ThemeProvider>
+      <TransacoesView
+        transacoesIniciais={[]}
+        categorias={[]}
+        contas={[]}
+        moedaBase="BRL"
+        nomeUsuario="Rafael"
+        email="rafael@exemplo.com"
+        {...props}
+      />
+    </ThemeProvider>,
+  )
+}
 
 function categoria(overrides: Partial<Category> = {}): Category {
   return {
@@ -74,29 +94,23 @@ describe('TransacoesView', () => {
   })
 
   it('lista as transações', () => {
-    render(
-      <TransacoesView
-        transacoesIniciais={[transacao()]}
-        categorias={[categoria()]}
-        contas={[conta()]}
-        moedaBase="BRL"
-      />,
-    )
+    renderView({
+      transacoesIniciais: [transacao()],
+      categorias: [categoria()],
+      contas: [conta()],
+    })
     expect(screen.getByText('Mercado')).toBeInTheDocument()
   })
 
   it('filtra pela busca em tempo real', () => {
-    render(
-      <TransacoesView
-        transacoesIniciais={[
-          transacao({ id: 'a', descricao: 'Mercado Extra' }),
-          transacao({ id: 'b', descricao: 'Uber' }),
-        ]}
-        categorias={[categoria()]}
-        contas={[conta()]}
-        moedaBase="BRL"
-      />,
-    )
+    renderView({
+      transacoesIniciais: [
+        transacao({ id: 'a', descricao: 'Mercado Extra' }),
+        transacao({ id: 'b', descricao: 'Uber' }),
+      ],
+      categorias: [categoria()],
+      contas: [conta()],
+    })
 
     fireEvent.change(screen.getByPlaceholderText('Buscar por descrição...'), {
       target: { value: 'uber' },
@@ -109,27 +123,24 @@ describe('TransacoesView', () => {
   it('filtra por chip de categoria', () => {
     const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
     const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
-    render(
-      <TransacoesView
-        transacoesIniciais={[
-          transacao({
-            id: 'a',
-            descricao: 'Mercado',
-            category: alimentacao,
-            categoryId: alimentacao.id,
-          }),
-          transacao({
-            id: 'b',
-            descricao: 'Uber',
-            category: transporte,
-            categoryId: transporte.id,
-          }),
-        ]}
-        categorias={[alimentacao, transporte]}
-        contas={[conta()]}
-        moedaBase="BRL"
-      />,
-    )
+    renderView({
+      transacoesIniciais: [
+        transacao({
+          id: 'a',
+          descricao: 'Mercado',
+          category: alimentacao,
+          categoryId: alimentacao.id,
+        }),
+        transacao({
+          id: 'b',
+          descricao: 'Uber',
+          category: transporte,
+          categoryId: transporte.id,
+        }),
+      ],
+      categorias: [alimentacao, transporte],
+      contas: [conta()],
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Transporte' }))
 
@@ -138,14 +149,11 @@ describe('TransacoesView', () => {
   })
 
   it('mostra estado vazio e permite limpar filtros', () => {
-    render(
-      <TransacoesView
-        transacoesIniciais={[transacao({ descricao: 'Mercado' })]}
-        categorias={[categoria()]}
-        contas={[conta()]}
-        moedaBase="BRL"
-      />,
-    )
+    renderView({
+      transacoesIniciais: [transacao({ descricao: 'Mercado' })],
+      categorias: [categoria()],
+      contas: [conta()],
+    })
 
     fireEvent.change(screen.getByPlaceholderText('Buscar por descrição...'), {
       target: { value: 'nada-corresponde' },
@@ -161,16 +169,13 @@ describe('TransacoesView', () => {
   it('permite recategorizar uma transação pelo dropdown da linha', () => {
     const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
     const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
-    render(
-      <TransacoesView
-        transacoesIniciais={[
-          transacao({ descricao: 'Uber', category: transporte, categoryId: transporte.id }),
-        ]}
-        categorias={[alimentacao, transporte]}
-        contas={[conta()]}
-        moedaBase="BRL"
-      />,
-    )
+    renderView({
+      transacoesIniciais: [
+        transacao({ descricao: 'Uber', category: transporte, categoryId: transporte.id }),
+      ],
+      categorias: [alimentacao, transporte],
+      contas: [conta()],
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar categoria de Uber' }))
     fireEvent.click(
@@ -187,16 +192,13 @@ describe('TransacoesView', () => {
     })
     const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
     const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
-    render(
-      <TransacoesView
-        transacoesIniciais={[
-          transacao({ descricao: 'Uber', category: transporte, categoryId: transporte.id }),
-        ]}
-        categorias={[alimentacao, transporte]}
-        contas={[conta()]}
-        moedaBase="BRL"
-      />,
-    )
+    renderView({
+      transacoesIniciais: [
+        transacao({ descricao: 'Uber', category: transporte, categoryId: transporte.id }),
+      ],
+      categorias: [alimentacao, transporte],
+      contas: [conta()],
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar categoria de Uber' }))
     fireEvent.click(screen.getByRole('button', { name: 'Categorizar Uber como Alimentação' }))
