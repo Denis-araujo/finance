@@ -27,6 +27,33 @@ export function computeTotals(transacoes: Pick<TransacaoFiltravel, 'valor' | 'ti
   return { totalIn, totalOut, net: totalIn - totalOut }
 }
 
+/**
+ * Para o painel "Categorias" (% dos gastos por categoria) — só considera
+ * despesas, "gasto" não inclui receita. Categoria sem nenhuma despesa
+ * simplesmente não aparece no Map (equivalente a 0%).
+ */
+export function computeCategoryExpenseShares(
+  transacoes: Pick<TransacaoFiltravel, 'valor' | 'tipo' | 'categoryId'>[],
+): Map<string, number> {
+  const despesas = transacoes.filter((t) => t.tipo === 'DESPESA')
+  const totalDespesas = despesas.reduce((soma, t) => soma + t.valor, 0)
+
+  const valorPorCategoria = new Map<string, number>()
+  for (const t of despesas) {
+    if (!t.categoryId) continue
+    valorPorCategoria.set(t.categoryId, (valorPorCategoria.get(t.categoryId) ?? 0) + t.valor)
+  }
+
+  const percentualPorCategoria = new Map<string, number>()
+  for (const [categoryId, valor] of valorPorCategoria) {
+    percentualPorCategoria.set(
+      categoryId,
+      totalDespesas > 0 ? Math.round((valor / totalDespesas) * 100) : 0,
+    )
+  }
+  return percentualPorCategoria
+}
+
 // Getters UTC pelo mesmo motivo de inicioDoDia logo abaixo: data e
 // referencia chegam como meia-noite UTC, e getters locais deslocariam o
 // mês em fusos negativos como o do Brasil bem no primeiro dia do mês.

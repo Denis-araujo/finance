@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   computeTotals,
+  computeCategoryExpenseShares,
   isSameMonth,
   groupByDate,
   filterTransactions,
@@ -38,6 +39,44 @@ describe('computeTotals', () => {
 
   it('retorna zero para lista vazia', () => {
     expect(computeTotals([])).toEqual({ totalIn: 0, totalOut: 0, net: 0 })
+  })
+})
+
+describe('computeCategoryExpenseShares', () => {
+  it('calcula o percentual de cada categoria sobre o total de despesas', () => {
+    const resultado = computeCategoryExpenseShares([
+      tx({ tipo: 'DESPESA', categoryId: 'cat-alimentacao', valor: 7500 }),
+      tx({ tipo: 'DESPESA', categoryId: 'cat-transporte', valor: 2500 }),
+    ])
+    expect(resultado.get('cat-alimentacao')).toBe(75)
+    expect(resultado.get('cat-transporte')).toBe(25)
+  })
+
+  it('ignora receitas no cálculo', () => {
+    const resultado = computeCategoryExpenseShares([
+      tx({ tipo: 'DESPESA', categoryId: 'cat-alimentacao', valor: 1000 }),
+      tx({ tipo: 'RECEITA', categoryId: 'cat-salario', valor: 999_999 }),
+    ])
+    expect(resultado.get('cat-alimentacao')).toBe(100)
+    expect(resultado.has('cat-salario')).toBe(false)
+  })
+
+  it('não inclui categoria sem nenhuma despesa', () => {
+    const resultado = computeCategoryExpenseShares([
+      tx({ tipo: 'DESPESA', categoryId: 'cat-alimentacao', valor: 1000 }),
+    ])
+    expect(resultado.has('cat-transporte')).toBe(false)
+  })
+
+  it('retorna mapa vazio para lista vazia', () => {
+    expect(computeCategoryExpenseShares([]).size).toBe(0)
+  })
+
+  it('ignora transação sem categoria', () => {
+    const resultado = computeCategoryExpenseShares([
+      tx({ tipo: 'DESPESA', categoryId: null, valor: 1000 }),
+    ])
+    expect(resultado.size).toBe(0)
   })
 })
 

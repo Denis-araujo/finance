@@ -240,4 +240,36 @@ describe('TransacoesView', () => {
     expect(screen.getByRole('button', { name: 'Cartão Nubank' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Conta corrente' })).toHaveClass('bg-accent')
   })
+
+  it('abre e fecha o painel de categorias, mostrando o % de gastos', () => {
+    const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
+    const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
+    renderView({
+      transacoesIniciais: [
+        transacao({
+          id: 'a',
+          valor: 7500,
+          category: alimentacao,
+          categoryId: alimentacao.id,
+        }),
+        transacao({
+          id: 'b',
+          valor: 2500,
+          category: transporte,
+          categoryId: transporte.id,
+        }),
+      ],
+      categorias: [alimentacao, transporte],
+    })
+
+    expect(screen.queryByText('75% dos gastos')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
+
+    expect(screen.getByText('75% dos gastos')).toBeInTheDocument()
+    expect(screen.getByText('25% dos gastos')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
+    expect(screen.queryByText('75% dos gastos')).not.toBeInTheDocument()
+  })
 })
