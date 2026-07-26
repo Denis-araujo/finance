@@ -11,7 +11,10 @@ export type TransacaoComRelacoes = Prisma.TransactionGetPayload<{ include: typeo
 
 export function listTransactions(userId: string): Promise<TransacaoComRelacoes[]> {
   return prisma.transaction.findMany({
-    where: { userId },
+    // Só CONFIRMADA: linhas importadas ficam PENDENTE_REVISAO até o usuário
+    // confirmar o lote na tela de Importações, e até lá não devem aparecer
+    // aqui nem entrar nos totais (ver spec da Importação, seção 6).
+    where: { userId, status: 'CONFIRMADA' },
     include: INCLUDE,
     orderBy: { data: 'desc' },
   })
