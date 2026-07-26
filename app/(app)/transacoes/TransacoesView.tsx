@@ -50,6 +50,17 @@ export function TransacoesView({
     () => filterTransactions(transacoesIniciais, filtros),
     [transacoesIniciais, filtros],
   )
+  // Cobre os dois casos — filtro é a própria conta, ou um cartão dela — pra
+  // "Cartões desta conta" e o destaque do chip da conta continuarem corretos
+  // depois de escolher um cartão específico (mesmo bug do modal de nova
+  // transação: considerar só filtros.conta.tipo === 'conta' faz a conta
+  // "desmarcar" e a seção de cartões sumir assim que um cartão é escolhido).
+  const filtroConta = filtros.conta
+  const contaFiltroAtiva = contas.find((c) => {
+    if (filtroConta.tipo === 'conta') return c.id === filtroConta.accountId
+    if (filtroConta.tipo === 'cartao') return c.creditCards.some((cc) => cc.id === filtroConta.creditCardId)
+    return false
+  })
   // "Hoje" no calendário local — ver lib/utils/hojeLocal.ts.
   const grupos = useMemo(() => groupByDate(filtradas, hojeLocal()), [filtradas])
   const totais = computeTotals(filtradas)
@@ -144,9 +155,7 @@ export function TransacoesView({
                   }
                   className={cn(
                     CHIP_BASE,
-                    filtros.conta.tipo === 'conta' && filtros.conta.accountId === c.id
-                      ? CHIP_ATIVO
-                      : CHIP_INATIVO,
+                    contaFiltroAtiva?.id === c.id ? CHIP_ATIVO : CHIP_INATIVO,
                   )}
                 >
                   {c.nome}
@@ -184,10 +193,7 @@ export function TransacoesView({
         </div>
 
         {(() => {
-          const filtroConta = filtros.conta
-          if (filtroConta.tipo !== 'conta') return null
-          const contaAtiva = contas.find((c) => c.id === filtroConta.accountId)
-          if (!contaAtiva || contaAtiva.creditCards.length === 0) return null
+          if (!contaFiltroAtiva || contaFiltroAtiva.creditCards.length === 0) return null
 
           return (
             <div className="flex flex-col gap-2 border-t border-line pt-3">
@@ -195,7 +201,7 @@ export function TransacoesView({
                 Cartões desta conta
               </div>
               <div className="flex flex-wrap gap-2">
-                {contaAtiva.creditCards.map((cartao) => (
+                {contaFiltroAtiva.creditCards.map((cartao) => (
                   <button
                     key={cartao.id}
                     type="button"

@@ -207,4 +207,37 @@ describe('TransacoesView', () => {
       expect(screen.getByText('Não foi possível recategorizar.')).toBeInTheDocument(),
     )
   })
+
+  it('mantém o filtro de cartão visível e a conta destacada ao selecionar um cartão', () => {
+    const contaComCartao = conta({
+      creditCards: [
+        {
+          id: 'card-1',
+          userId: 'u1',
+          accountId: 'acc-1',
+          nome: 'Cartão Nubank',
+          bandeira: null,
+          limite: 500_000,
+          diaFechamento: 20,
+          diaVencimento: 27,
+          arquivado: false,
+          criadoEm: new Date('2026-01-01'),
+        },
+      ],
+    })
+    renderView({
+      transacoesIniciais: [transacao()],
+      categorias: [categoria()],
+      contas: [contaComCartao],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cartão Nubank' }))
+
+    // Antes do fix, escolher o cartão trocava filtros.conta para
+    // {tipo:'cartao',...}, o que fazia a seção "Cartões desta conta" (com o
+    // próprio cartão clicado) sumir da tela na mesma hora.
+    expect(screen.getByRole('button', { name: 'Cartão Nubank' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Conta corrente' })).toHaveClass('bg-accent-soft')
+  })
 })
