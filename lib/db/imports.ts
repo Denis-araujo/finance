@@ -120,15 +120,42 @@ export function buscarExistentesNoPeriodo(
 }
 
 /**
- * Delete simples: a linha ainda está PENDENTE_REVISAO, então nunca entrou
- * no `saldoAtual` e não há nada a estornar. O filtro por status impede que
- * esta função vire uma porta lateral para apagar transação já confirmada.
+ * A linha ainda está PENDENTE_REVISAO, então nunca entrou no `saldoAtual` e
+ * não há nada a estornar. O filtro por status impede que esta função vire
+ * uma porta lateral para apagar transação já confirmada.
+ *
+ * Os contadores do `Import` (`totalImportadas`/`totalRevisao`) foram
+ * calculados uma vez em `createImportComLinhas` e não se atualizam sozinhos
+ * — sem revisitá-los aqui, a tela de revisão (que lê esses campos, não conta
+ * `transactions` na hora) mostraria "N linhas importadas" com N desatualizado
+ * depois de o usuário excluir uma linha durante a revisão. Por isso a busca,
+ * o delete e os dois decrementos acontecem numa `$transaction` só.
  */
 export async function deleteImportRow(transactionId: string, userId: string): Promise<boolean> {
-  const resultado = await prisma.transaction.deleteMany({
-    where: { id: transactionId, userId, status: 'PENDENTE_REVISAO' },
+  return prisma.$transaction(async (tx) => {
+    const linha = await tx.transaction.findFirst({
+      where: { id: transactionId, userId, status: 'PENDENTE_REVISAO' },
+      select: { categoryId: true, importId: true },
+    })
+    if (!linha) return false
+
+    const resultado = await tx.transaction.deleteMany({
+      where: { id: transactionId, userId, status: 'PENDENTE_REVISAO' },
+    })
+    if (resultado.count === 0) return false
+
+    if (linha.importId) {
+      await tx.import.update({
+        where: { id: linha.importId },
+        data: {
+          totalImportadas: { decrement: 1 },
+          ...(linha.categoryId === null ? { totalRevisao: { decrement: 1 } } : {}),
+        },
+      })
+    }
+
+    return true
   })
-  return resultado.count > 0
 }
 
 /**

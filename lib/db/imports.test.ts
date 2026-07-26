@@ -189,6 +189,73 @@ describe('lib/db/imports (integração)', () => {
     expect(await deleteImportRow(registro!.transactions[0].id, userB)).toBe(false)
   })
 
+  it('deleteImportRow de linha categorizada decrementa só totalImportadas', async () => {
+    const importId = await createImportComLinhas({
+      userId: userA,
+      nomeArquivo: 'contadores-categorizada.csv',
+      formato: 'csv',
+      destino: { accountId: contaA },
+      totalLinhas: 2,
+      linhas: [
+        { data: new Date('2026-11-01'), valor: 100, descricao: 'Cat', tipo: 'DESPESA', categoryId: categoriaA },
+        { data: new Date('2026-11-02'), valor: 200, descricao: 'SemCat', tipo: 'DESPESA', categoryId: null },
+      ],
+    })
+    const antes = await getImportComLinhas(importId, userA)
+    const linhaCategorizada = antes!.transactions.find((t) => t.descricao === 'Cat')!
+
+    expect(await deleteImportRow(linhaCategorizada.id, userA)).toBe(true)
+
+    const depois = await getImportComLinhas(importId, userA)
+    expect(depois!.totalImportadas).toBe(antes!.totalImportadas - 1)
+    expect(depois!.totalRevisao).toBe(antes!.totalRevisao)
+  })
+
+  it('deleteImportRow de linha sem categoria decrementa totalImportadas e totalRevisao', async () => {
+    const importId = await createImportComLinhas({
+      userId: userA,
+      nomeArquivo: 'contadores-sem-categoria.csv',
+      formato: 'csv',
+      destino: { accountId: contaA },
+      totalLinhas: 2,
+      linhas: [
+        { data: new Date('2026-11-03'), valor: 100, descricao: 'Cat2', tipo: 'DESPESA', categoryId: categoriaA },
+        { data: new Date('2026-11-04'), valor: 200, descricao: 'SemCat2', tipo: 'DESPESA', categoryId: null },
+      ],
+    })
+    const antes = await getImportComLinhas(importId, userA)
+    const linhaSemCategoria = antes!.transactions.find((t) => t.descricao === 'SemCat2')!
+
+    expect(await deleteImportRow(linhaSemCategoria.id, userA)).toBe(true)
+
+    const depois = await getImportComLinhas(importId, userA)
+    expect(depois!.totalImportadas).toBe(antes!.totalImportadas - 1)
+    expect(depois!.totalRevisao).toBe(antes!.totalRevisao - 1)
+  })
+
+  it('deleteImportRow de linha inexistente/alheia não altera contadores', async () => {
+    const importId = await createImportComLinhas({
+      userId: userA,
+      nomeArquivo: 'contadores-inalterados.csv',
+      formato: 'csv',
+      destino: { accountId: contaA },
+      totalLinhas: 1,
+      linhas: [
+        { data: new Date('2026-11-05'), valor: 100, descricao: 'Intacta', tipo: 'DESPESA', categoryId: null },
+      ],
+    })
+    const antes = await getImportComLinhas(importId, userA)
+    const linha = antes!.transactions[0]
+
+    expect(await deleteImportRow('id-que-nao-existe', userA)).toBe(false)
+    expect(await deleteImportRow(linha.id, userB)).toBe(false)
+
+    const depois = await getImportComLinhas(importId, userA)
+    expect(depois!.totalImportadas).toBe(antes!.totalImportadas)
+    expect(depois!.totalRevisao).toBe(antes!.totalRevisao)
+    expect(depois!.transactions).toHaveLength(1)
+  })
+
   it('confirmImport confirma as linhas e ajusta o saldo pelo líquido', async () => {
     const importId = await createImportComLinhas({
       userId: userA,
