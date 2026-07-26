@@ -154,7 +154,7 @@ export function NovaTransacaoModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Nova transação"
-        className="flex w-full max-w-105 flex-col gap-4 rounded-[16px] border border-line bg-surface p-6 shadow-card"
+        className="flex w-full max-w-[480px] flex-col gap-4 rounded-[16px] border border-line bg-surface p-6 shadow-card"
       >
         <div className="text-base font-bold text-ink-strong">Nova transação</div>
 
