@@ -27,6 +27,9 @@ export function computeTotals(transacoes: Pick<TransacaoFiltravel, 'valor' | 'ti
   return { totalIn, totalOut, net: totalIn - totalOut }
 }
 
+// Getters UTC pelo mesmo motivo de inicioDoDia logo abaixo: data e
+// referencia chegam como meia-noite UTC, e getters locais deslocariam o
+// mês em fusos negativos como o do Brasil bem no primeiro dia do mês.
 export function isSameMonth(data: Date, referencia: Date): boolean {
   return (
     data.getUTCFullYear() === referencia.getUTCFullYear() && data.getUTCMonth() === referencia.getUTCMonth()

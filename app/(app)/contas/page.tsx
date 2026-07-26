@@ -4,6 +4,7 @@ import { listTransactions } from '@/lib/db/transactions'
 import { getProfile } from '@/lib/db/profile'
 import { formatMoney } from '@/lib/finance/money'
 import { computeTotals, isSameMonth } from '@/lib/finance/transactions'
+import { hojeLocal } from '@/lib/utils/hojeLocal'
 import { Card, CardEyebrow } from '@/components/ui/Card'
 
 export default async function ContasPage() {
@@ -16,9 +17,7 @@ export default async function ContasPage() {
   ])
 
   const moedaBase = perfil!.moedaBase
-  // "Hoje" normalizado à meia-noite UTC, consistente com como as datas de
-  // transação são gravadas — ver comentário em lib/finance/transactions.ts.
-  const hoje = new Date(new Date().toISOString().slice(0, 10))
+  const hoje = hojeLocal()
   const totaisDoMes = computeTotals(transacoes.filter((t) => isSameMonth(t.data, hoje)))
   const saldoConsolidado = contas.reduce((soma, conta) => soma + conta.saldoAtual, 0)
 
