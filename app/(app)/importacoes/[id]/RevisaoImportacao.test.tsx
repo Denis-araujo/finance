@@ -104,6 +104,27 @@ describe('RevisaoImportacao', () => {
     expect(recategorizarLinha).toHaveBeenCalledWith('tx-1', 'cat-transporte')
   })
 
+  it('oferece só categorias compatíveis com o tipo da linha', () => {
+    const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte', tipo: 'DESPESA' })
+    const salario = categoria({ id: 'cat-salario', nome: 'Salário', tipo: 'RECEITA' })
+    render(
+      <RevisaoImportacao
+        importacao={importacao({ transactions: [linha({ tipo: 'DESPESA' })] })}
+        categorias={[categoria(), transporte, salario]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar categoria de Supermercado' }))
+
+    expect(
+      screen.getByRole('button', { name: 'Categorizar Supermercado como Transporte' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Categorizar Supermercado como Salário' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('permite excluir uma linha', () => {
     render(
       <RevisaoImportacao importacao={importacao()} categorias={[categoria()]} moedaBase="BRL" />,
@@ -135,6 +156,10 @@ describe('RevisaoImportacao', () => {
 
     expect(screen.queryByRole('button', { name: 'Confirmar importação' })).not.toBeInTheDocument()
     expect(screen.getByText('Importação concluída.')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Editar categoria de/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument()
   })
 
   it('mostra estado vazio quando todas as linhas foram excluídas', () => {

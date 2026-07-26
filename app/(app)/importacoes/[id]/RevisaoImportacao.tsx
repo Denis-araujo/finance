@@ -38,7 +38,10 @@ export function RevisaoImportacao({
     startTransition(async () => {
       const resultado = await recategorizarLinha(transactionId, categoryId)
       if (!resultado.ok) setErro(resultado.error)
-      else router.refresh()
+      else {
+        setErro(null)
+        router.refresh()
+      }
     })
   }
 
@@ -46,7 +49,10 @@ export function RevisaoImportacao({
     startTransition(async () => {
       const resultado = await excluirLinha(transactionId)
       if (!resultado.ok) setErro(resultado.error)
-      else router.refresh()
+      else {
+        setErro(null)
+        router.refresh()
+      }
     })
   }
 
@@ -54,7 +60,10 @@ export function RevisaoImportacao({
     startTransition(async () => {
       const resultado = await confirmarImportacao(importacao.id)
       if (!resultado.ok) setErro(resultado.error)
-      else router.push('/transacoes')
+      else {
+        setErro(null)
+        router.push('/transacoes')
+      }
     })
   }
 
