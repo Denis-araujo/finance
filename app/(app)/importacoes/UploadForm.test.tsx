@@ -81,6 +81,29 @@ describe('UploadForm', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/importacoes/imp-1'))
   })
 
+  it('inclui as contagens de duplicadas/malformadas na URL de redirecionamento', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        importId: 'imp-2',
+        resumo: { importadas: 5, duplicadas: 3, malformadas: 1 },
+      }),
+    } as Response)
+
+    render(<UploadForm contas={[conta()]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    fireEvent.change(screen.getByLabelText('Arquivo CSV'), {
+      target: { files: [arquivoCsv()] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Importar' }))
+
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/importacoes/imp-2?duplicadas=3&malformadas=1'),
+    )
+  })
+
   it('mostra o erro devolvido pelo servidor sem redirecionar', async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: false,

@@ -52,7 +52,19 @@ export function UploadForm({ contas }: { contas: ContaComCartoes[] }) {
         return
       }
 
-      router.push(`/importacoes/${corpo.importId}`)
+      // Duplicadas/malformadas viajam na URL (não no corpo de um POST
+      // anterior) porque a tela de revisão é a próxima navegação, um GET
+      // de Server Component — query params são o jeito padrão do App
+      // Router de carregar esse tipo de estado efêmero na tela seguinte.
+      const parametros = new URLSearchParams()
+      if (corpo.resumo?.duplicadas > 0) {
+        parametros.set('duplicadas', String(corpo.resumo.duplicadas))
+      }
+      if (corpo.resumo?.malformadas > 0) {
+        parametros.set('malformadas', String(corpo.resumo.malformadas))
+      }
+      const query = parametros.toString()
+      router.push(`/importacoes/${corpo.importId}${query ? `?${query}` : ''}`)
     } catch {
       setErro('Não foi possível enviar o arquivo. Tente de novo.')
     } finally {
