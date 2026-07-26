@@ -207,11 +207,22 @@ export function TransacoesView({
                     }
                     className={cn(
                       CHIP_BASE,
+                      'inline-flex items-center gap-1.25',
                       filtros.conta.tipo === 'cartao' && filtros.conta.creditCardId === cartao.id
                         ? CHIP_ATIVO
                         : CHIP_INATIVO,
                     )}
                   >
+                    <svg
+                      width="11"
+                      height="9"
+                      viewBox="0 0 18 14"
+                      fill="none"
+                      className="shrink-0 opacity-80"
+                    >
+                      <rect x="1" y="1" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.4" />
+                      <path d="M1 5H17" stroke="currentColor" strokeWidth="1.4" />
+                    </svg>
                     {cartao.nome}
                   </button>
                 ))}

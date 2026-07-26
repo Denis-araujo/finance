@@ -111,7 +111,7 @@ export function NovaTransacaoModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Nova transação"
-        className="flex w-full max-w-105 flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-card"
+        className="flex w-full max-w-105 flex-col gap-4 rounded-[16px] border border-line bg-surface p-6 shadow-card"
       >
         <div className="text-base font-bold text-ink-strong">Nova transação</div>
 
@@ -125,7 +125,7 @@ export function NovaTransacaoModal({
                 setCategoryId(null)
               }}
               className={cn(
-                'flex-1 rounded-control py-2 text-center text-[13px] cursor-pointer transition-colors',
+                'flex-1 rounded-[9px] px-3 py-2 text-center text-[13px] cursor-pointer transition-colors',
                 tipo === opcao ? CHIP_ATIVO : CHIP_INATIVO,
               )}
             >
@@ -143,7 +143,7 @@ export function NovaTransacaoModal({
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
             placeholder="Ex: Mercado, Uber, Freela"
-            className="rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+            className="rounded-[9px] border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
           />
         </div>
 
@@ -158,7 +158,7 @@ export function NovaTransacaoModal({
               value={valor}
               onChange={(e) => setValor(e.target.value)}
               placeholder={placeholderValor}
-              className="rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+              className="rounded-[9px] border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
             />
           </div>
           <div className="flex flex-1 flex-col gap-1.5">
@@ -169,7 +169,7 @@ export function NovaTransacaoModal({
               type="date"
               value={data}
               onChange={(e) => setData(e.target.value)}
-              className="rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+              className="rounded-[9px] border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
             />
           </div>
         </div>
@@ -231,11 +231,22 @@ export function NovaTransacaoModal({
                     }}
                     className={cn(
                       CHIP_BASE,
+                      'inline-flex items-center gap-1.25',
                       destino?.tipo === 'cartao' && destino.creditCardId === cartao.id
                         ? CHIP_ATIVO
                         : CHIP_INATIVO,
                     )}
                   >
+                    <svg
+                      width="11"
+                      height="9"
+                      viewBox="0 0 18 14"
+                      fill="none"
+                      className="shrink-0 opacity-80"
+                    >
+                      <rect x="1" y="1" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.4" />
+                      <path d="M1 5H17" stroke="currentColor" strokeWidth="1.4" />
+                    </svg>
                     {cartao.nome}
                   </button>
                 ))}
@@ -250,7 +261,7 @@ export function NovaTransacaoModal({
           <button
             type="button"
             onClick={fechar}
-            className="cursor-pointer rounded-control border border-line px-4 py-2 text-[13px] font-semibold text-ink"
+            className="cursor-pointer rounded-[9px] border border-line px-4 py-2 text-[13px] font-semibold text-ink"
           >
             Cancelar
           </button>
@@ -258,7 +269,7 @@ export function NovaTransacaoModal({
             type="button"
             onClick={confirmar}
             disabled={pending}
-            className="cursor-pointer rounded-control bg-accent px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-[9px] bg-accent px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? 'Adicionando...' : 'Adicionar'}
           </button>
