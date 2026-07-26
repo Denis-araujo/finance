@@ -45,21 +45,22 @@ export function NovaTransacaoModal({
   if (!aberto) return null
 
   const categoriasDoTipo = categorias.filter((c) => c.tipo === tipo)
-  const contaSelecionada =
-    destino?.tipo === 'conta' ? contas.find((c) => c.id === destino.accountId) : undefined
+  // Cobre os dois casos — destino é a própria conta, ou um cartão dela —
+  // pra "Cartões desta conta" continuar visível depois de escolher um
+  // cartão específico. Se isso só considerasse `destino.tipo === 'conta'`,
+  // selecionar um cartão troca o destino para 'cartao' e a seção inteira
+  // (com o cartão recém-clicado) some da tela na mesma hora.
+  const contaSelecionada = contas.find((c) => {
+    if (destino?.tipo === 'conta') return c.id === destino.accountId
+    if (destino?.tipo === 'cartao') return c.creditCards.some((cc) => cc.id === destino.creditCardId)
+    return false
+  })
 
   // A moeda do lançamento é a da conta (ou a da conta do cartão) escolhida,
   // não a moeda base do perfil: `parseMoney` interpreta separadores de
   // acordo com a moeda, então enviar a moeda errada faria "150,00" virar
   // 15.000 numa conta em dólar. Cai na moeda base enquanto nada foi escolhido.
-  const cartaoSelecionado =
-    destino?.tipo === 'cartao'
-      ? contas.flatMap((c) => c.creditCards).find((cc) => cc.id === destino.creditCardId)
-      : undefined
-  const contaDoCartaoSelecionado =
-    cartaoSelecionado && contas.find((c) => c.creditCards.some((cc) => cc.id === cartaoSelecionado.id))
-
-  const moedaEfetiva: Currency = contaSelecionada?.moeda ?? contaDoCartaoSelecionado?.moeda ?? moedaBase
+  const moedaEfetiva: Currency = contaSelecionada?.moeda ?? moedaBase
   const simboloEfetivo = MOEDAS.find((m) => m.code === moedaEfetiva)?.symbol
   const placeholderValor = moedaEfetiva === 'BRL' || moedaEfetiva === 'EUR' ? '0,00' : '0.00'
 

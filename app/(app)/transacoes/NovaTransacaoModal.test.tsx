@@ -220,6 +220,55 @@ describe('NovaTransacaoModal', () => {
     expect(screen.getByRole('button', { name: 'Cartão Nubank' })).toBeInTheDocument()
   })
 
+  it('mantém o cartão selecionável e visível depois de clicar nele', async () => {
+    vi.mocked(criarTransacao).mockResolvedValue({ ok: true })
+    const contaComCartao = conta({
+      creditCards: [
+        {
+          id: 'card-1',
+          userId: 'u1',
+          accountId: 'acc-1',
+          nome: 'Cartão Nubank',
+          bandeira: null,
+          limite: 500_000,
+          diaFechamento: 20,
+          diaVencimento: 27,
+          arquivado: false,
+          criadoEm: new Date('2026-01-01'),
+        },
+      ],
+    })
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[contaComCartao]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cartão Nubank' }))
+
+    // Antes do fix, escolher o cartão trocava o destino para 'cartao', o que
+    // fazia a seção "Cartões desta conta" (com o próprio cartão clicado)
+    // desaparecer da tela, parecendo que o clique não fez nada.
+    expect(screen.getByRole('button', { name: 'Cartão Nubank' })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Mercado, Uber, Freela'), {
+      target: { value: 'Compra parcelada' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Alimentação' }))
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '100,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+
+    await waitFor(() => expect(criarTransacao).toHaveBeenCalled())
+    expect(criarTransacao).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: null, creditCardId: 'card-1' }),
+    )
+  })
+
   it('acusa erro quando nenhuma conta ou cartão é escolhido', () => {
     render(
       <NovaTransacaoModal
