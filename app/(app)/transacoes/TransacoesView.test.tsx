@@ -1,16 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import type { Category } from '@prisma/client'
 import type { TransacaoComRelacoes } from '@/lib/db/transactions'
 import type { ContaComCartoes } from '@/lib/db/accounts'
 import { ThemeProvider } from '@/components/ui/ThemeProvider'
 import { TransacoesView } from './TransacoesView'
-import { recategorizarTransacao } from './actions'
+import { recategorizarTransacao, criarCategoria } from './actions'
 
 vi.mock('./actions', () => ({
   recategorizarTransacao: vi.fn().mockResolvedValue({ ok: true }),
   criarTransacao: vi.fn().mockResolvedValue({ ok: true }),
+  criarCategoria: vi.fn().mockResolvedValue({ ok: true }),
 }))
 vi.mock('@/app/(app)/actions', () => ({ sair: vi.fn() }))
 
@@ -91,6 +92,7 @@ describe('TransacoesView', () => {
     // clearAllMocks zera as chamadas, não a implementação — reafirmar o
     // sucesso aqui evita que o teste de erro vaze para os seguintes.
     vi.mocked(recategorizarTransacao).mockResolvedValue({ ok: true })
+    vi.mocked(criarCategoria).mockResolvedValue({ ok: true })
   })
 
   it('lista as transações', () => {
@@ -241,7 +243,7 @@ describe('TransacoesView', () => {
     expect(screen.getByRole('button', { name: 'Conta corrente' })).toHaveClass('bg-accent')
   })
 
-  it('abre e fecha o painel de categorias, mostrando o % de gastos', () => {
+  it('abre o modal de categorias e mostra o % de gastos, fechando pelo botão Fechar', () => {
     const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
     const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
     renderView({
@@ -262,15 +264,52 @@ describe('TransacoesView', () => {
       categorias: [alimentacao, transporte],
     })
 
-    expect(screen.queryByText('75% dos gastos')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Categorias e regras' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
 
-    expect(screen.getByText('75% dos gastos')).toBeInTheDocument()
-    expect(screen.getByText('25% dos gastos')).toBeInTheDocument()
+    const modal = screen.getByRole('dialog', { name: 'Categorias e regras' })
+    expect(within(modal).getByText('75% dos gastos')).toBeInTheDocument()
+    expect(within(modal).getByText('25% dos gastos')).toBeInTheDocument()
+
+    fireEvent.click(within(modal).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog', { name: 'Categorias e regras' })).not.toBeInTheDocument()
+  })
+
+  it('cria uma categoria pelo modal de categorias e regras', async () => {
+    renderView({
+      transacoesIniciais: [],
+      categorias: [categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })],
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
-    expect(screen.queryByText('75% dos gastos')).not.toBeInTheDocument()
+    const modal = screen.getByRole('dialog', { name: 'Categorias e regras' })
+
+    fireEvent.click(within(modal).getByRole('button', { name: '+ Nova' }))
+    fireEvent.change(within(modal).getByPlaceholderText('Nome da categoria'), {
+      target: { value: 'Pets' },
+    })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() =>
+      expect(criarCategoria).toHaveBeenCalledWith({ nome: 'Pets', cor: expect.any(String) }),
+    )
+  })
+
+  it('mostra o erro quando a criação de categoria falha', async () => {
+    vi.mocked(criarCategoria).mockResolvedValue({ ok: false, error: 'Categoria inválida.' })
+    renderView({ transacoesIniciais: [], categorias: [categoria()] })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
+    const modal = screen.getByRole('dialog', { name: 'Categorias e regras' })
+
+    fireEvent.click(within(modal).getByRole('button', { name: '+ Nova' }))
+    fireEvent.change(within(modal).getByPlaceholderText('Nome da categoria'), {
+      target: { value: 'Pets' },
+    })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(within(modal).getByText('Categoria inválida.')).toBeInTheDocument())
   })
 
   it('filtra por período', () => {

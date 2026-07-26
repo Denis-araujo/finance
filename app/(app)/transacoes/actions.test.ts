@@ -4,12 +4,16 @@ vi.mock('@/lib/db/transactions', () => ({
   createTransaction: vi.fn(),
   recategorize: vi.fn(),
 }))
+vi.mock('@/lib/db/categories', () => ({
+  createCategory: vi.fn(),
+}))
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { createTransaction, recategorize } from '@/lib/db/transactions'
+import { createCategory } from '@/lib/db/categories'
 import { auth } from '@/lib/auth'
-import { criarTransacao, recategorizarTransacao } from './actions'
+import { criarTransacao, recategorizarTransacao, criarCategoria } from './actions'
 
 const dadosValidos = {
   descricao: 'Supermercado',
@@ -119,5 +123,39 @@ describe('recategorizarTransacao', () => {
     const resultado = await recategorizarTransacao('tx-1', 'cat-1')
     expect(resultado).toEqual({ ok: true })
     expect(recategorize).toHaveBeenCalledWith('tx-1', 'u1', 'cat-1')
+  })
+})
+
+describe('criarCategoria', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1' } } as never)
+  })
+
+  it('recusa usuário não autenticado', async () => {
+    vi.mocked(auth).mockResolvedValue(null as never)
+
+    const resultado = await criarCategoria({ nome: 'Pets', cor: 'oklch(58% 0.16 25)' })
+    expect(resultado).toEqual({ ok: false, error: 'Sessão expirada.' })
+    expect(createCategory).not.toHaveBeenCalled()
+  })
+
+  it('recusa nome vazio', async () => {
+    const resultado = await criarCategoria({ nome: '   ', cor: 'oklch(58% 0.16 25)' })
+    expect(resultado.ok).toBe(false)
+    expect(createCategory).not.toHaveBeenCalled()
+  })
+
+  it('cria a categoria com tipo DESPESA e ícone padrão, gravando o userId da sessão', async () => {
+    const resultado = await criarCategoria({ nome: '  Pets  ', cor: 'oklch(58% 0.16 25)' })
+
+    expect(resultado).toEqual({ ok: true })
+    expect(createCategory).toHaveBeenCalledWith({
+      userId: 'u1',
+      nome: 'Pets',
+      cor: 'oklch(58% 0.16 25)',
+      tipo: 'DESPESA',
+      icone: '🏷️',
+    })
   })
 })

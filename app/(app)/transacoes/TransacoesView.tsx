@@ -19,6 +19,7 @@ import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 import { CardEyebrow } from '@/components/ui/Card'
 import { recategorizarTransacao } from './actions'
 import { NovaTransacaoModal } from './NovaTransacaoModal'
+import { CategoriasModal } from './CategoriasModal'
 
 interface TransacoesViewProps {
   transacoesIniciais: TransacaoComRelacoes[]
@@ -102,7 +103,7 @@ export function TransacoesView({
           <>
             <button
               type="button"
-              onClick={() => setCategoriasPainelAberto((aberto) => !aberto)}
+              onClick={() => setCategoriasPainelAberto(true)}
               className="cursor-pointer rounded-control border border-line bg-surface px-4.5 py-2.5 text-[13.5px] font-semibold text-ink"
             >
               Categorias e regras
@@ -117,45 +118,6 @@ export function TransacoesView({
           </>
         }
       />
-
-      {categoriasPainelAberto && (
-        <section className="flex flex-col gap-3">
-          <CardEyebrow>Categorias</CardEyebrow>
-          <div className="rounded-card border border-line bg-surface p-5.5 shadow-card">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="text-[14.5px] font-semibold text-ink">Categorias</div>
-              <button
-                type="button"
-                disabled
-                title="Em breve"
-                className="cursor-not-allowed rounded-control border border-line px-3 py-1.75 text-[12px] font-semibold text-ink-faint opacity-50"
-              >
-                + Nova
-              </button>
-            </div>
-            <div className="flex flex-col">
-              {categorias.map((cat) => {
-                const pct = percentualDespesaPorCategoria.get(cat.id)
-                return (
-                  <div
-                    key={cat.id}
-                    className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0"
-                  >
-                    <span
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ background: cat.cor }}
-                    />
-                    <div className="min-w-0 flex-1 text-[13px] text-ink">{cat.nome}</div>
-                    {pct !== undefined && (
-                      <div className="text-[11.5px] text-ink-soft">{pct}% dos gastos</div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-      )}
 
       <section className="flex flex-col gap-3">
         <CardEyebrow>Filtros</CardEyebrow>
@@ -412,6 +374,13 @@ export function TransacoesView({
         categorias={categorias}
         contas={contas}
         moedaBase={moedaBase}
+      />
+
+      <CategoriasModal
+        aberto={categoriasPainelAberto}
+        onFechar={() => setCategoriasPainelAberto(false)}
+        categorias={categorias}
+        percentualDespesaPorCategoria={percentualDespesaPorCategoria}
       />
     </div>
   )

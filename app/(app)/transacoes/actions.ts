@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import { createTransaction, recategorize } from '@/lib/db/transactions'
+import { createCategory } from '@/lib/db/categories'
 import { parseMoney } from '@/lib/finance/money'
 
 export type Resultado = { ok: true } | { ok: false; error: string }
@@ -63,6 +64,38 @@ export async function criarTransacao(dados: DadosNovaTransacao): Promise<Resulta
     const mensagem = erro instanceof Error ? erro.message : 'Não foi possível criar a transação.'
     return { ok: false, error: mensagem }
   }
+
+  revalidatePath('/transacoes')
+  return { ok: true }
+}
+
+const schemaCriarCategoria = z.object({
+  nome: z.string().trim().min(1, { message: 'Informe um nome para a categoria.' }),
+  cor: z.string().min(1),
+})
+
+export type DadosNovaCategoria = z.infer<typeof schemaCriarCategoria>
+
+export async function criarCategoria(dados: DadosNovaCategoria): Promise<Resultado> {
+  const sessao = await auth()
+  if (!sessao?.user?.id) {
+    return { ok: false, error: 'Sessão expirada.' }
+  }
+
+  const parsed = schemaCriarCategoria.safeParse(dados)
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message }
+  }
+
+  await createCategory({
+    userId: sessao.user.id,
+    nome: parsed.data.nome.trim(),
+    cor: parsed.data.cor,
+    // O design não tem seletor de tipo nem de ícone no formulário — o
+    // painel é todo enquadrado como "% dos gastos" (DESPESA).
+    tipo: 'DESPESA',
+    icone: '🏷️',
+  })
 
   revalidatePath('/transacoes')
   return { ok: true }

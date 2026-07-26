@@ -1,4 +1,4 @@
-import type { Category } from '@prisma/client'
+import type { Category, Prisma } from '@prisma/client'
 import { prisma } from './client'
 
 export type { Category }
@@ -8,6 +8,12 @@ export function listCategories(userId: string): Promise<Category[]> {
     where: { userId },
     orderBy: { nome: 'asc' },
   })
+}
+
+type NovaCategoria = Pick<Prisma.CategoryUncheckedCreateInput, 'userId' | 'nome' | 'icone' | 'cor' | 'tipo'>
+
+export function createCategory(data: NovaCategoria): Promise<Category> {
+  return prisma.category.create({ data })
 }
 
 const CATEGORIAS_PADRAO = [
