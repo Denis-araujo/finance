@@ -269,6 +269,41 @@ describe('NovaTransacaoModal', () => {
     )
   })
 
+  it('mantém a conta destacada quando um cartão dela é selecionado', () => {
+    const contaComCartao = conta({
+      creditCards: [
+        {
+          id: 'card-1',
+          userId: 'u1',
+          accountId: 'acc-1',
+          nome: 'Cartão Nubank',
+          bandeira: null,
+          limite: 500_000,
+          diaFechamento: 20,
+          diaVencimento: 27,
+          arquivado: false,
+          criadoEm: new Date('2026-01-01'),
+        },
+      ],
+    })
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[contaComCartao]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cartão Nubank' }))
+
+    // O cartão pertence à conta — escolher o cartão não deveria "desmarcar"
+    // visualmente a conta que o contém.
+    expect(screen.getByRole('button', { name: 'Conta corrente' })).toHaveClass('bg-accent')
+  })
+
   it('acusa erro quando nenhuma conta ou cartão é escolhido', () => {
     render(
       <NovaTransacaoModal

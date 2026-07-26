@@ -208,7 +208,10 @@ export function NovaTransacaoModal({
                 }}
                 className={cn(
                   CHIP_BASE,
-                  destino?.tipo === 'conta' && destino.accountId === c.id ? CHIP_ATIVO : CHIP_INATIVO,
+                  // Fica destacada tanto quando ela mesma é o destino quanto
+                  // quando um cartão dela é — o cartão pertence à conta, não
+                  // faz sentido a conta "desmarcar" ao escolher um dos cartões.
+                  contaSelecionada?.id === c.id ? CHIP_ATIVO : CHIP_INATIVO,
                 )}
               >
                 {c.nome}
