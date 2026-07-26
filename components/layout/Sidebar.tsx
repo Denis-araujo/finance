@@ -2,7 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useState } from 'react'
 import { cn } from '@/lib/utils/cn'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { sair } from '@/app/(app)/actions'
 
 const ITEM =
   'flex items-center gap-2.75 rounded-nav border-l-[3px] border-l-transparent pl-[9px] pr-3 py-[9px] text-sm font-medium text-tab-idle-ink transition-all hover:bg-tab-idle hover:text-ink'
@@ -184,6 +187,7 @@ export function Sidebar({
   subtitulo: string
 }) {
   const pathname = usePathname()
+  const [menuAberto, setMenuAberto] = useState(false)
 
   const inicial = nomeUsuario.trim().charAt(0).toUpperCase() || '?'
 
@@ -219,6 +223,11 @@ export function Sidebar({
       </div>
 
       <div className="flex flex-col gap-0.5">
+        <div className="flex items-center justify-between px-2 py-1">
+          <span className="text-xs font-medium text-ink-soft">Tema</span>
+          <ThemeToggle />
+        </div>
+
         <ItemNav
           href="/configuracoes"
           label="Configurações"
@@ -226,14 +235,37 @@ export function Sidebar({
           ativo={pathname === '/configuracoes'}
         />
 
-        <div className="mt-2.5 flex items-center gap-2.5 border-t border-line-side p-2 pt-4">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent">
-            {inicial}
-          </div>
-          <div className="min-w-0">
-            <div className="truncate text-[13px] font-semibold text-ink">{nomeUsuario}</div>
-            <div className="truncate text-xs text-ink-soft">{subtitulo}</div>
-          </div>
+        <div className="relative mt-2.5 border-t border-line-side pt-4">
+          <button
+            type="button"
+            onClick={() => setMenuAberto((aberto) => !aberto)}
+            aria-label="Menu de perfil"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-nav p-2 text-left transition-colors hover:bg-tab-idle"
+          >
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent">
+              {inicial}
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-[13px] font-semibold text-ink">{nomeUsuario}</div>
+              <div className="truncate text-xs text-ink-soft">{subtitulo}</div>
+            </div>
+          </button>
+
+          {menuAberto && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setMenuAberto(false)} />
+              <div className="absolute bottom-full left-0 z-20 mb-1 w-full rounded-card border border-line bg-surface p-1.5 shadow-card">
+                <form action={sair}>
+                  <button
+                    type="submit"
+                    className="w-full cursor-pointer rounded-control px-3 py-2 text-left text-[13px] text-danger transition-colors hover:bg-tab-idle"
+                  >
+                    Sair da conta
+                  </button>
+                </form>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </aside>
