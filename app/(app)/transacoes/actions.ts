@@ -52,7 +52,7 @@ export async function criarTransacao(dados: DadosNovaTransacao): Promise<Resulta
       valor,
       data: new Date(d.data),
       tipo: d.tipo,
-      categoryId: d.tipo === 'DESPESA' ? d.categoryId : null,
+      categoryId: d.categoryId,
       accountId: d.accountId,
       creditCardId: d.creditCardId,
     })

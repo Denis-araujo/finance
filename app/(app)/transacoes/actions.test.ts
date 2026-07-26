@@ -69,11 +69,12 @@ describe('criarTransacao', () => {
     expect(args.valor).toBe(15000)
   })
 
-  it('força categoria nula quando o tipo é receita', async () => {
-    await criarTransacao({ ...dadosValidos, tipo: 'RECEITA', categoryId: 'cat-1' })
+  it('repassa a categoria de receita sem zerar (receita também é categorizável)', async () => {
+    await criarTransacao({ ...dadosValidos, tipo: 'RECEITA', categoryId: 'cat-receita' })
 
     const args = vi.mocked(createTransaction).mock.calls[0][0]
-    expect(args.categoryId).toBeNull()
+    expect(args.tipo).toBe('RECEITA')
+    expect(args.categoryId).toBe('cat-receita')
   })
 
   it('grava userId da sessão, não um valor arbitrário', async () => {

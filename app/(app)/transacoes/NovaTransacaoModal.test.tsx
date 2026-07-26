@@ -54,20 +54,109 @@ describe('NovaTransacaoModal', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('mostra chips de categoria só para despesa', () => {
+  it('mostra os chips de categoria do tipo escolhido, receita inclusive', () => {
+    const salario = categoria({ id: 'cat-2', nome: 'Salário', tipo: 'RECEITA' })
     render(
       <NovaTransacaoModal
         aberto
         onFechar={vi.fn()}
-        categorias={[categoria()]}
+        categorias={[categoria(), salario]}
         contas={[conta()]}
         moedaBase="BRL"
       />,
     )
     expect(screen.getByText('Alimentação')).toBeInTheDocument()
+    expect(screen.queryByText('Salário')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Receita' }))
+    expect(screen.getByText('Salário')).toBeInTheDocument()
     expect(screen.queryByText('Alimentação')).not.toBeInTheDocument()
+  })
+
+  it('limpa a categoria escolhida ao trocar o tipo', async () => {
+    vi.mocked(criarTransacao).mockResolvedValue({ ok: true })
+    const salario = categoria({ id: 'cat-2', nome: 'Salário', tipo: 'RECEITA' })
+
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria(), salario]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Mercado, Uber, Freela'), {
+      target: { value: 'Freela' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '150,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Alimentação' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Receita' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+
+    await waitFor(() => expect(criarTransacao).toHaveBeenCalled())
+    expect(criarTransacao).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'RECEITA', categoryId: null }),
+    )
+  })
+
+  it('envia a categoria de receita quando o tipo é receita', async () => {
+    vi.mocked(criarTransacao).mockResolvedValue({ ok: true })
+    const salario = categoria({ id: 'cat-2', nome: 'Salário', tipo: 'RECEITA' })
+
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria(), salario]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Mercado, Uber, Freela'), {
+      target: { value: 'Salário de julho' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '5000,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Receita' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salário' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+
+    await waitFor(() => expect(criarTransacao).toHaveBeenCalled())
+    expect(criarTransacao).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'RECEITA', categoryId: 'cat-2' }),
+    )
+  })
+
+  it('usa a moeda da conta escolhida, não a moeda base do perfil', async () => {
+    vi.mocked(criarTransacao).mockResolvedValue({ ok: true })
+    const contaEmDolar = conta({ id: 'acc-2', nome: 'Conta US', moeda: 'USD' })
+
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[contaEmDolar]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Mercado, Uber, Freela'), {
+      target: { value: 'Assinatura' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Conta US' }))
+    // O placeholder acompanha a moeda efetiva: ponto decimal para USD.
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '150.00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+
+    await waitFor(() => expect(criarTransacao).toHaveBeenCalled())
+    expect(criarTransacao).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'acc-2', moeda: 'USD' }),
+    )
   })
 
   it('mostra sub-chips de cartão quando a conta selecionada tem cartão', () => {

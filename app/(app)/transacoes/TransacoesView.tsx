@@ -13,6 +13,7 @@ import {
 import type { TransacaoComRelacoes } from '@/lib/db/transactions'
 import type { ContaComCartoes } from '@/lib/db/accounts'
 import type { Category, Currency } from '@prisma/client'
+import { hojeLocal } from '@/lib/utils/hojeLocal'
 import { recategorizarTransacao } from './actions'
 import { NovaTransacaoModal } from './NovaTransacaoModal'
 
@@ -37,17 +38,15 @@ export function TransacoesView({
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS)
   const [modalAberto, setModalAberto] = useState(false)
   const [categorizando, setCategorizando] = useState<string | null>(null)
+  const [erroRecategorizacao, setErroRecategorizacao] = useState<string | null>(null)
   const [, startTransition] = useTransition()
 
   const filtradas = useMemo(
     () => filterTransactions(transacoesIniciais, filtros),
     [transacoesIniciais, filtros],
   )
-  // "Hoje" normalizado à meia-noite UTC — ver comentário em lib/finance/transactions.ts.
-  const grupos = useMemo(
-    () => groupByDate(filtradas, new Date(new Date().toISOString().slice(0, 10))),
-    [filtradas],
-  )
+  // "Hoje" no calendário local — ver lib/utils/hojeLocal.ts.
+  const grupos = useMemo(() => groupByDate(filtradas, hojeLocal()), [filtradas])
   const totais = computeTotals(filtradas)
 
   function limparFiltros() {
@@ -56,8 +55,12 @@ export function TransacoesView({
 
   function recategorizar(transactionId: string, categoryId: string) {
     setCategorizando(null)
-    startTransition(() => {
-      recategorizarTransacao(transactionId, categoryId)
+    setErroRecategorizacao(null)
+    startTransition(async () => {
+      const resultado = await recategorizarTransacao(transactionId, categoryId)
+      if (!resultado.ok) {
+        setErroRecategorizacao(resultado.error)
+      }
     })
   }
 
@@ -227,6 +230,10 @@ export function TransacoesView({
             </span>
           </div>
         </div>
+
+        {erroRecategorizacao && (
+          <div className="text-[12.5px] text-danger">{erroRecategorizacao}</div>
+        )}
 
         {grupos.length === 0 ? (
           <div className="py-10 text-center">

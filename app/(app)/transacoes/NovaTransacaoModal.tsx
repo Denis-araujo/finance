@@ -4,6 +4,8 @@ import { useState, useTransition } from 'react'
 import { cn } from '@/lib/utils/cn'
 import type { Category, Currency } from '@prisma/client'
 import type { ContaComCartoes } from '@/lib/db/accounts'
+import { MOEDAS } from '@/lib/finance/types'
+import { hojeLocal } from '@/lib/utils/hojeLocal'
 import { criarTransacao } from './actions'
 
 interface NovaTransacaoModalProps {
@@ -21,7 +23,7 @@ const CHIP_ATIVO = 'bg-accent-soft font-semibold text-accent'
 const CHIP_INATIVO = 'bg-field text-ink-soft'
 
 function hoje(): string {
-  return new Date().toISOString().slice(0, 10)
+  return hojeLocal().toISOString().slice(0, 10)
 }
 
 export function NovaTransacaoModal({
@@ -45,6 +47,21 @@ export function NovaTransacaoModal({
   const categoriasDoTipo = categorias.filter((c) => c.tipo === tipo)
   const contaSelecionada =
     destino?.tipo === 'conta' ? contas.find((c) => c.id === destino.accountId) : undefined
+
+  // A moeda do lançamento é a da conta (ou a da conta do cartão) escolhida,
+  // não a moeda base do perfil: `parseMoney` interpreta separadores de
+  // acordo com a moeda, então enviar a moeda errada faria "150,00" virar
+  // 15.000 numa conta em dólar. Cai na moeda base enquanto nada foi escolhido.
+  const cartaoSelecionado =
+    destino?.tipo === 'cartao'
+      ? contas.flatMap((c) => c.creditCards).find((cc) => cc.id === destino.creditCardId)
+      : undefined
+  const contaDoCartaoSelecionado =
+    cartaoSelecionado && contas.find((c) => c.creditCards.some((cc) => cc.id === cartaoSelecionado.id))
+
+  const moedaEfetiva: Currency = contaSelecionada?.moeda ?? contaDoCartaoSelecionado?.moeda ?? moedaBase
+  const simboloEfetivo = MOEDAS.find((m) => m.code === moedaEfetiva)?.symbol
+  const placeholderValor = moedaEfetiva === 'BRL' || moedaEfetiva === 'EUR' ? '0,00' : '0.00'
 
   function limpar() {
     setTipo('DESPESA')
@@ -73,10 +90,10 @@ export function NovaTransacaoModal({
         valor,
         data,
         tipo,
-        categoryId: tipo === 'DESPESA' ? categoryId : null,
+        categoryId,
         accountId: destino.tipo === 'conta' ? destino.accountId : null,
         creditCardId: destino.tipo === 'cartao' ? destino.creditCardId : null,
-        moeda: moedaBase,
+        moeda: moedaEfetiva,
       })
 
       if (!resultado.ok) {
@@ -103,7 +120,10 @@ export function NovaTransacaoModal({
             <button
               key={opcao}
               type="button"
-              onClick={() => setTipo(opcao)}
+              onClick={() => {
+                setTipo(opcao)
+                setCategoryId(null)
+              }}
               className={cn(
                 'flex-1 rounded-control py-2 text-center text-[13px] cursor-pointer transition-colors',
                 tipo === opcao ? CHIP_ATIVO : CHIP_INATIVO,
@@ -130,14 +150,14 @@ export function NovaTransacaoModal({
         <div className="flex gap-3">
           <div className="flex flex-1 flex-col gap-1.5">
             <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
-              Valor
+              Valor{simboloEfetivo ? ` (${simboloEfetivo})` : ''}
             </label>
             <input
               type="text"
               inputMode="decimal"
               value={valor}
               onChange={(e) => setValor(e.target.value)}
-              placeholder="0,00"
+              placeholder={placeholderValor}
               className="rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
             />
           </div>
@@ -154,25 +174,23 @@ export function NovaTransacaoModal({
           </div>
         </div>
 
-        {tipo === 'DESPESA' && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
-              Categoria
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {categoriasDoTipo.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryId(cat.id)}
-                  className={cn(CHIP_BASE, categoryId === cat.id ? CHIP_ATIVO : CHIP_INATIVO)}
-                >
-                  {cat.nome}
-                </button>
-              ))}
-            </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+            Categoria
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {categoriasDoTipo.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategoryId(cat.id)}
+                className={cn(CHIP_BASE, categoryId === cat.id ? CHIP_ATIVO : CHIP_INATIVO)}
+              >
+                {cat.nome}
+              </button>
+            ))}
           </div>
-        )}
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">

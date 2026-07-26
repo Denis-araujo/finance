@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { Category } from '@prisma/client'
 import type { TransacaoComRelacoes } from '@/lib/db/transactions'
 import type { ContaComCartoes } from '@/lib/db/accounts'
@@ -66,7 +66,12 @@ function transacao(overrides: Partial<TransacaoComRelacoes> = {}): TransacaoComR
 }
 
 describe('TransacoesView', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    // clearAllMocks zera as chamadas, não a implementação — reafirmar o
+    // sucesso aqui evita que o teste de erro vaze para os seguintes.
+    vi.mocked(recategorizarTransacao).mockResolvedValue({ ok: true })
+  })
 
   it('lista as transações', () => {
     render(
@@ -173,5 +178,31 @@ describe('TransacoesView', () => {
     )
 
     expect(recategorizarTransacao).toHaveBeenCalledWith('tx-1', 'cat-alimentacao')
+  })
+
+  it('mostra o erro quando a recategorização falha', async () => {
+    vi.mocked(recategorizarTransacao).mockResolvedValue({
+      ok: false,
+      error: 'Não foi possível recategorizar.',
+    })
+    const alimentacao = categoria({ id: 'cat-alimentacao', nome: 'Alimentação' })
+    const transporte = categoria({ id: 'cat-transporte', nome: 'Transporte' })
+    render(
+      <TransacoesView
+        transacoesIniciais={[
+          transacao({ descricao: 'Uber', category: transporte, categoryId: transporte.id }),
+        ]}
+        categorias={[alimentacao, transporte]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar categoria de Uber' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Categorizar Uber como Alimentação' }))
+
+    await waitFor(() =>
+      expect(screen.getByText('Não foi possível recategorizar.')).toBeInTheDocument(),
+    )
   })
 })
