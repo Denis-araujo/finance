@@ -72,12 +72,12 @@ export function CategoriasModal({
         <div className="text-base font-bold text-ink-strong">Categorias e regras</div>
 
         <div className="flex gap-1.5 rounded-[9px] bg-field p-1">
-          <div className="flex-1 cursor-pointer rounded-[7px] bg-accent py-2 text-center text-[13px] text-white transition-colors">
+          <div className="flex flex-1 cursor-pointer items-center justify-center rounded-[7px] bg-accent py-2 text-center text-[13px] text-white transition-colors">
             Categorias
           </div>
           <div
             title="Em breve"
-            className="flex-1 cursor-not-allowed rounded-[7px] py-2 text-center text-[13px] text-ink-faint opacity-50 transition-colors"
+            className="flex flex-1 cursor-not-allowed items-center justify-center rounded-[7px] py-2 text-center text-[13px] text-ink-faint opacity-50 transition-colors"
           >
             Regras automáticas
           </div>
@@ -89,7 +89,7 @@ export function CategoriasModal({
             onClick={alternarAdicionar}
             className="cursor-pointer rounded-[9px] border border-line px-3 py-1.75 text-[12px] font-semibold text-ink"
           >
-            {adicionando ? 'Cancelar' : '+ Nova'}
+            {adicionando ? 'Cancelar' : '+ Nova categoria'}
           </button>
         </div>
 
@@ -140,12 +140,12 @@ export function CategoriasModal({
 
         <div className="flex flex-col">
           {categorias.map((cat) => {
-            const pct = percentualDespesaPorCategoria.get(cat.id)
+            const pct = percentualDespesaPorCategoria.get(cat.id) ?? 0
             return (
               <div key={cat.id} className="flex items-center gap-3 border-b border-line py-2.75 last:border-b-0">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: cat.cor }} />
                 <div className="min-w-0 flex-1 text-[13.5px] text-ink">{cat.nome}</div>
-                {pct !== undefined && <div className="text-[12px] text-ink-soft">{pct}% dos gastos</div>}
+                <div className="text-[12px] text-ink-soft">{pct}% dos gastos</div>
               </div>
             )
           })}

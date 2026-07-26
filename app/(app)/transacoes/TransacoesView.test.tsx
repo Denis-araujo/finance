@@ -285,7 +285,7 @@ describe('TransacoesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
     const modal = screen.getByRole('dialog', { name: 'Categorias e regras' })
 
-    fireEvent.click(within(modal).getByRole('button', { name: '+ Nova' }))
+    fireEvent.click(within(modal).getByRole('button', { name: '+ Nova categoria' }))
     fireEvent.change(within(modal).getByPlaceholderText('Nome da categoria'), {
       target: { value: 'Pets' },
     })
@@ -303,7 +303,7 @@ describe('TransacoesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
     const modal = screen.getByRole('dialog', { name: 'Categorias e regras' })
 
-    fireEvent.click(within(modal).getByRole('button', { name: '+ Nova' }))
+    fireEvent.click(within(modal).getByRole('button', { name: '+ Nova categoria' }))
     fireEvent.change(within(modal).getByPlaceholderText('Nome da categoria'), {
       target: { value: 'Pets' },
     })
