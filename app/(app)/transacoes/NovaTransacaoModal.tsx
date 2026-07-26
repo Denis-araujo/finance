@@ -26,6 +26,48 @@ function hoje(): string {
   return hojeLocal().toISOString().slice(0, 10)
 }
 
+function separadoresPorMoeda(moeda: Currency): { decimal: string; milhar: string } {
+  const decimal = moeda === 'USD' || moeda === 'GBP' ? '.' : ','
+  return { decimal, milhar: decimal === ',' ? '.' : ',' }
+}
+
+/**
+ * Formata em tempo real enquanto o usuário digita: separador de milhar no
+ * inteiro, decimal preservado exatamente como digitado (sem forçar ",00"
+ * no meio da digitação — isso fica pra `normalizarValorAoSair`).
+ */
+function formatarValorEnquantoDigita(valor: string, moeda: Currency): string {
+  const { decimal, milhar } = separadoresPorMoeda(moeda)
+  const limpo = valor.replace(new RegExp(`[^0-9\\${decimal}]`, 'g'), '')
+
+  const indice = limpo.indexOf(decimal)
+  const parteInteira = indice === -1 ? limpo : limpo.slice(0, indice)
+  const parteDecimalBruta =
+    indice === -1 ? null : limpo.slice(indice + 1).replace(new RegExp(`\\${decimal}`, 'g'), '')
+
+  const inteiroFormatado = parteInteira
+    .replace(/^0+(?=\d)/, '')
+    .replace(/\B(?=(\d{3})+(?!\d))/g, milhar)
+
+  if (parteDecimalBruta === null) return inteiroFormatado
+  return `${inteiroFormatado}${decimal}${parteDecimalBruta.slice(0, 2)}`
+}
+
+/**
+ * Ao sair do campo, garante duas casas decimais — completa com zeros quem
+ * não digitou centavos (ex: "1.200" vira "1.200,00"), sem interferir
+ * enquanto o usuário ainda está digitando.
+ */
+function normalizarValorAoSair(valor: string, moeda: Currency): string {
+  if (valor.trim() === '') return valor
+
+  const { decimal } = separadoresPorMoeda(moeda)
+  if (!valor.includes(decimal)) return `${valor}${decimal}00`
+
+  const [inteiro, decimalDigitado = ''] = valor.split(decimal)
+  return `${inteiro}${decimal}${decimalDigitado.padEnd(2, '0').slice(0, 2)}`
+}
+
 export function NovaTransacaoModal({
   aberto,
   onFechar,
@@ -157,7 +199,8 @@ export function NovaTransacaoModal({
               type="text"
               inputMode="decimal"
               value={valor}
-              onChange={(e) => setValor(e.target.value)}
+              onChange={(e) => setValor(formatarValorEnquantoDigita(e.target.value, moedaEfetiva))}
+              onBlur={() => setValor((atual) => normalizarValorAoSair(atual, moedaEfetiva))}
               placeholder={placeholderValor}
               className="rounded-[9px] border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
             />

@@ -189,6 +189,42 @@ describe('NovaTransacaoModal', () => {
     )
   })
 
+  it('formata o valor com separador de milhar em tempo real', () => {
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    const campoValor = screen.getByPlaceholderText('0,00')
+    fireEvent.change(campoValor, { target: { value: '1200' } })
+    expect(campoValor).toHaveValue('1.200')
+
+    fireEvent.change(campoValor, { target: { value: '1200,5' } })
+    expect(campoValor).toHaveValue('1.200,5')
+  })
+
+  it('completa os centavos com zero ao sair do campo de valor', () => {
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    const campoValor = screen.getByPlaceholderText('0,00')
+    fireEvent.change(campoValor, { target: { value: '1200' } })
+    fireEvent.blur(campoValor)
+    expect(campoValor).toHaveValue('1.200,00')
+  })
+
   it('mostra sub-chips de cartão quando a conta selecionada tem cartão', () => {
     const contaComCartao = conta({
       creditCards: [
