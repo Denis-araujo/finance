@@ -21,7 +21,8 @@ export function Card({
 
 export function CardEyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-[11px] font-semibold tracking-[0.09em] text-ink-faint uppercase">
+    <div className="flex items-center gap-1.75 text-[11px] font-semibold tracking-[0.09em] text-ink-faint uppercase">
+      <span className="size-1.25 shrink-0 rounded-full bg-accent" />
       {children}
     </div>
   )

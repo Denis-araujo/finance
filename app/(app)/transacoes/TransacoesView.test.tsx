@@ -238,6 +238,6 @@ describe('TransacoesView', () => {
     // {tipo:'cartao',...}, o que fazia a seção "Cartões desta conta" (com o
     // próprio cartão clicado) sumir da tela na mesma hora.
     expect(screen.getByRole('button', { name: 'Cartão Nubank' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Conta corrente' })).toHaveClass('bg-accent-soft')
+    expect(screen.getByRole('button', { name: 'Conta corrente' })).toHaveClass('bg-accent')
   })
 })

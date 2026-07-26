@@ -15,6 +15,7 @@ import type { ContaComCartoes } from '@/lib/db/accounts'
 import type { Category, Currency } from '@prisma/client'
 import { hojeLocal } from '@/lib/utils/hojeLocal'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
+import { CardEyebrow } from '@/components/ui/Card'
 import { recategorizarTransacao } from './actions'
 import { NovaTransacaoModal } from './NovaTransacaoModal'
 
@@ -30,7 +31,7 @@ interface TransacoesViewProps {
 const CHIP_BASE =
   'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] cursor-pointer transition-colors'
 const CHIP_INATIVO = 'bg-field text-ink-soft hover:bg-tab-idle'
-const CHIP_ATIVO = 'bg-accent-soft text-accent font-semibold'
+const CHIP_ATIVO = 'bg-accent text-white font-semibold'
 
 export function TransacoesView({
   transacoesIniciais,
@@ -98,208 +99,214 @@ export function TransacoesView({
         }
       />
 
-      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5.5 shadow-card">
-        <input
-          type="text"
-          value={filtros.busca}
-          onChange={(e) => setFiltros((f) => ({ ...f, busca: e.target.value }))}
-          placeholder="Buscar por descrição..."
-          className="w-full rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-accent"
-        />
+      <section className="flex flex-col gap-3">
+        <CardEyebrow>Filtros</CardEyebrow>
+        <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5.5 shadow-card">
+          <input
+            type="text"
+            value={filtros.busca}
+            onChange={(e) => setFiltros((f) => ({ ...f, busca: e.target.value }))}
+            placeholder="Buscar por descrição..."
+            className="w-full rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-accent"
+          />
 
-        <div className="flex flex-col gap-2">
-          <div className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
-            Categoria
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setFiltros((f) => ({ ...f, categoryId: null }))}
-              className={cn(CHIP_BASE, filtros.categoryId === null ? CHIP_ATIVO : CHIP_INATIVO)}
-            >
-              Todas
-            </button>
-            {categorias.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setFiltros((f) => ({ ...f, categoryId: cat.id }))}
-                className={cn(CHIP_BASE, filtros.categoryId === cat.id ? CHIP_ATIVO : CHIP_INATIVO)}
-              >
-                <span className="h-1.75 w-1.75 rounded-full" style={{ background: cat.cor }} />
-                {cat.nome}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-7">
           <div className="flex flex-col gap-2">
             <div className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
-              Conta
+              Categoria
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setFiltros((f) => ({ ...f, conta: { tipo: 'todas' } }))}
-                className={cn(CHIP_BASE, filtros.conta.tipo === 'todas' ? CHIP_ATIVO : CHIP_INATIVO)}
+                onClick={() => setFiltros((f) => ({ ...f, categoryId: null }))}
+                className={cn(CHIP_BASE, filtros.categoryId === null ? CHIP_ATIVO : CHIP_INATIVO)}
               >
                 Todas
               </button>
-              {contas.map((c) => (
+              {categorias.map((cat) => (
                 <button
-                  key={c.id}
+                  key={cat.id}
                   type="button"
-                  onClick={() =>
-                    setFiltros((f) => ({
-                      ...f,
-                      conta: {
-                        tipo: 'conta',
-                        accountId: c.id,
-                        creditCardIds: c.creditCards.map((cc) => cc.id),
-                      },
-                    }))
-                  }
-                  className={cn(
-                    CHIP_BASE,
-                    contaFiltroAtiva?.id === c.id ? CHIP_ATIVO : CHIP_INATIVO,
-                  )}
+                  onClick={() => setFiltros((f) => ({ ...f, categoryId: cat.id }))}
+                  className={cn(CHIP_BASE, filtros.categoryId === cat.id ? CHIP_ATIVO : CHIP_INATIVO)}
                 >
-                  {c.nome}
+                  <span className="h-1.75 w-1.75 rounded-full" style={{ background: cat.cor }} />
+                  {cat.nome}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <div className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
-              Tipo
-            </div>
-            <div className="flex gap-2">
-              {(
-                [
-                  { valor: null, rotulo: 'Todas' },
-                  { valor: 'RECEITA', rotulo: 'Receita' },
-                  { valor: 'DESPESA', rotulo: 'Despesa' },
-                ] as const
-              ).map((opcao) => (
-                <button
-                  key={opcao.rotulo}
-                  type="button"
-                  onClick={() => setFiltros((f) => ({ ...f, tipoTransacao: opcao.valor }))}
-                  className={cn(
-                    CHIP_BASE,
-                    filtros.tipoTransacao === opcao.valor ? CHIP_ATIVO : CHIP_INATIVO,
-                  )}
-                >
-                  {opcao.rotulo}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {(() => {
-          if (!contaFiltroAtiva || contaFiltroAtiva.creditCards.length === 0) return null
-
-          return (
-            <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <div className="flex flex-wrap gap-7">
+            <div className="flex flex-col gap-2">
               <div className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
-                Cartões desta conta
+                Conta
               </div>
               <div className="flex flex-wrap gap-2">
-                {contaFiltroAtiva.creditCards.map((cartao) => (
+                <button
+                  type="button"
+                  onClick={() => setFiltros((f) => ({ ...f, conta: { tipo: 'todas' } }))}
+                  className={cn(CHIP_BASE, filtros.conta.tipo === 'todas' ? CHIP_ATIVO : CHIP_INATIVO)}
+                >
+                  Todas
+                </button>
+                {contas.map((c) => (
                   <button
-                    key={cartao.id}
+                    key={c.id}
                     type="button"
                     onClick={() =>
                       setFiltros((f) => ({
                         ...f,
-                        conta: { tipo: 'cartao', creditCardId: cartao.id },
+                        conta: {
+                          tipo: 'conta',
+                          accountId: c.id,
+                          creditCardIds: c.creditCards.map((cc) => cc.id),
+                        },
                       }))
                     }
                     className={cn(
                       CHIP_BASE,
-                      'inline-flex items-center gap-1.25',
-                      filtros.conta.tipo === 'cartao' && filtros.conta.creditCardId === cartao.id
-                        ? CHIP_ATIVO
-                        : CHIP_INATIVO,
+                      contaFiltroAtiva?.id === c.id ? CHIP_ATIVO : CHIP_INATIVO,
                     )}
                   >
-                    <svg
-                      width="11"
-                      height="9"
-                      viewBox="0 0 18 14"
-                      fill="none"
-                      className="shrink-0 opacity-80"
-                    >
-                      <rect x="1" y="1" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.4" />
-                      <path d="M1 5H17" stroke="currentColor" strokeWidth="1.4" />
-                    </svg>
-                    {cartao.nome}
+                    {c.nome}
                   </button>
                 ))}
               </div>
             </div>
-          )
-        })()}
-      </section>
 
-      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-6 shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="text-[14.5px] font-semibold text-ink">Todos os lançamentos</div>
-          <div className="text-[12.5px] text-ink-soft">
-            {filtradas.length} lançamento{filtradas.length === 1 ? '' : 's'} · Entradas{' '}
-            {formatMoney(totais.totalIn, moedaBase)} · Saídas {formatMoney(totais.totalOut, moedaBase)} ·
-            Saldo{' '}
-            <span
-              className={cn('font-semibold', totais.net >= 0 ? 'text-success' : 'text-danger')}
-            >
-              {formatMoney(totais.net, moedaBase)}
-            </span>
-          </div>
-        </div>
-
-        {erroRecategorizacao && (
-          <div className="text-[12.5px] text-danger">{erroRecategorizacao}</div>
-        )}
-
-        {grupos.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="mb-3 text-sm text-ink-soft">
-              Nenhuma transação encontrada com esses filtros.
-            </p>
-            <button
-              type="button"
-              onClick={limparFiltros}
-              className="cursor-pointer rounded-full bg-accent-soft px-3.5 py-1.5 text-[12.5px] font-semibold text-accent"
-            >
-              Limpar filtros
-            </button>
-          </div>
-        ) : (
-          <div className="max-h-140 overflow-y-auto">
-            {grupos.map((grupo) => (
-              <div key={grupo.dateLabel} className="mb-4.5">
-                <div className="sticky top-0 bg-surface py-1 text-[11.5px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
-                  {grupo.dateLabel}
-                </div>
-                {grupo.items.map((tx) => (
-                  <TransacaoRow
-                    key={tx.id}
-                    transacao={tx}
-                    categorias={categorias}
-                    moedaBase={moedaBase}
-                    categorizando={categorizando === tx.id}
-                    onAbrirCategorizar={() => setCategorizando(tx.id)}
-                    onFecharCategorizar={() => setCategorizando(null)}
-                    onEscolherCategoria={(categoryId) => recategorizar(tx.id, categoryId)}
-                  />
+            <div className="flex flex-col gap-2">
+              <div className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+                Tipo
+              </div>
+              <div className="flex gap-2">
+                {(
+                  [
+                    { valor: null, rotulo: 'Todas' },
+                    { valor: 'RECEITA', rotulo: 'Receita' },
+                    { valor: 'DESPESA', rotulo: 'Despesa' },
+                  ] as const
+                ).map((opcao) => (
+                  <button
+                    key={opcao.rotulo}
+                    type="button"
+                    onClick={() => setFiltros((f) => ({ ...f, tipoTransacao: opcao.valor }))}
+                    className={cn(
+                      CHIP_BASE,
+                      filtros.tipoTransacao === opcao.valor ? CHIP_ATIVO : CHIP_INATIVO,
+                    )}
+                  >
+                    {opcao.rotulo}
+                  </button>
                 ))}
               </div>
-            ))}
+            </div>
           </div>
-        )}
+
+          {(() => {
+            if (!contaFiltroAtiva || contaFiltroAtiva.creditCards.length === 0) return null
+
+            return (
+              <div className="flex flex-col gap-2 border-t border-line pt-3">
+                <div className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+                  Cartões desta conta
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {contaFiltroAtiva.creditCards.map((cartao) => (
+                    <button
+                      key={cartao.id}
+                      type="button"
+                      onClick={() =>
+                        setFiltros((f) => ({
+                          ...f,
+                          conta: { tipo: 'cartao', creditCardId: cartao.id },
+                        }))
+                      }
+                      className={cn(
+                        CHIP_BASE,
+                        'inline-flex items-center gap-1.25',
+                        filtros.conta.tipo === 'cartao' && filtros.conta.creditCardId === cartao.id
+                          ? CHIP_ATIVO
+                          : CHIP_INATIVO,
+                      )}
+                    >
+                      <svg
+                        width="11"
+                        height="9"
+                        viewBox="0 0 18 14"
+                        fill="none"
+                        className="shrink-0 opacity-80"
+                      >
+                        <rect x="1" y="1" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.4" />
+                        <path d="M1 5H17" stroke="currentColor" strokeWidth="1.4" />
+                      </svg>
+                      {cartao.nome}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          })()}
+          </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <CardEyebrow>Lançamentos</CardEyebrow>
+        <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-6 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="text-[14.5px] font-semibold text-ink">Todos os lançamentos</div>
+            <div className="text-[12.5px] text-ink-soft">
+              {filtradas.length} lançamento{filtradas.length === 1 ? '' : 's'} · Entradas{' '}
+              {formatMoney(totais.totalIn, moedaBase)} · Saídas {formatMoney(totais.totalOut, moedaBase)} ·
+              Saldo{' '}
+              <span
+                className={cn('font-semibold', totais.net >= 0 ? 'text-success' : 'text-danger')}
+              >
+                {formatMoney(totais.net, moedaBase)}
+              </span>
+            </div>
+          </div>
+
+          {erroRecategorizacao && (
+            <div className="text-[12.5px] text-danger">{erroRecategorizacao}</div>
+          )}
+
+          {grupos.length === 0 ? (
+            <div className="py-10 text-center">
+              <p className="mb-3 text-sm text-ink-soft">
+                Nenhuma transação encontrada com esses filtros.
+              </p>
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="cursor-pointer rounded-full bg-accent-soft px-3.5 py-1.5 text-[12.5px] font-semibold text-accent"
+              >
+                Limpar filtros
+              </button>
+            </div>
+          ) : (
+            <div className="max-h-140 overflow-y-auto">
+              {grupos.map((grupo) => (
+                <div key={grupo.dateLabel} className="mb-4.5">
+                  <div className="sticky top-0 bg-surface py-1 text-[11.5px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+                    {grupo.dateLabel}
+                  </div>
+                  {grupo.items.map((tx) => (
+                    <TransacaoRow
+                      key={tx.id}
+                      transacao={tx}
+                      categorias={categorias}
+                      moedaBase={moedaBase}
+                      categorizando={categorizando === tx.id}
+                      onAbrirCategorizar={() => setCategorizando(tx.id)}
+                      onFecharCategorizar={() => setCategorizando(null)}
+                      onEscolherCategoria={(categoryId) => recategorizar(tx.id, categoryId)}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+          </div>
       </section>
 
       <NovaTransacaoModal
