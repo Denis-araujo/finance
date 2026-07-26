@@ -13,6 +13,7 @@ import {
 } from '@/lib/finance/transactions'
 import type { TransacaoComRelacoes } from '@/lib/db/transactions'
 import type { ContaComCartoes } from '@/lib/db/accounts'
+import type { RegraComCategoria } from '@/lib/db/categoryRules'
 import type { Category, Currency } from '@prisma/client'
 import { hojeLocal } from '@/lib/utils/hojeLocal'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
@@ -28,6 +29,7 @@ interface TransacoesViewProps {
   moedaBase: Currency
   nomeUsuario: string
   email: string
+  regras: RegraComCategoria[]
 }
 
 const CHIP_BASE =
@@ -42,6 +44,7 @@ export function TransacoesView({
   moedaBase,
   nomeUsuario,
   email,
+  regras,
 }: TransacoesViewProps) {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS)
   const [modalAberto, setModalAberto] = useState(false)
@@ -381,6 +384,7 @@ export function TransacoesView({
         onFechar={() => setCategoriasPainelAberto(false)}
         categorias={categorias}
         percentualDespesaPorCategoria={percentualDespesaPorCategoria}
+        regras={regras}
       />
     </div>
   )
