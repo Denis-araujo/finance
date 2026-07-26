@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/db/client'
 import { parseNubankExtrato } from '@/lib/import/nubankExtrato'
 import { parseNubankFatura } from '@/lib/import/nubankFatura'
-import { matchRule } from '@/lib/import/categoryRules'
+import { matchRuleDoTipo } from '@/lib/import/categoryRules'
 import { filtrarDuplicatas, intervaloDeDatas } from '@/lib/import/dedupe'
 import { listCategoryRules } from '@/lib/db/categoryRules'
 import {
@@ -91,9 +91,13 @@ export async function POST(request: Request) {
   const { novas, duplicadas } = filtrarDuplicatas(resultado.linhas, existentes)
 
   const regras = await listCategoryRules(userId)
+  // `category.tipo` vem do include de `listCategoryRules` — repassado como
+  // `tipoCategoria` porque `matchRuleDoTipo` (lib/import/) não depende de
+  // Prisma e não conhece a forma aninhada do relacionamento.
+  const regrasComTipo = regras.map((r) => ({ ...r, tipoCategoria: r.category.tipo }))
   const linhas = novas.map((linha) => ({
     ...linha,
-    categoryId: matchRule(linha.descricao, regras),
+    categoryId: matchRuleDoTipo(linha.descricao, linha.tipo, regrasComTipo),
   }))
 
   try {

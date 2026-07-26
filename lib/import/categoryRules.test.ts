@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { matchRule, type RegraAplicavel } from './categoryRules'
+import { matchRule, matchRuleDoTipo, type RegraAplicavel } from './categoryRules'
 
 function regra(overrides: Partial<RegraAplicavel> = {}): RegraAplicavel {
   return {
@@ -60,5 +60,34 @@ describe('matchRule', () => {
 
   it('ignora padrão vazio, que casaria com tudo', () => {
     expect(matchRule('Padaria', [regra({ padraoDescricao: '   ' })])).toBeNull()
+  })
+})
+
+describe('matchRuleDoTipo', () => {
+  it('considera só regras cuja categoria tem o mesmo tipo da linha', () => {
+    const regraDespesa = { ...regra({ padraoDescricao: 'netflix', categoryId: 'cat-lazer' }), tipoCategoria: 'DESPESA' as const }
+    const regraReceita = { ...regra({ padraoDescricao: 'netflix', categoryId: 'cat-estorno' }), tipoCategoria: 'RECEITA' as const }
+
+    // Uma linha de estorno "NETFLIX ESTORNO" parseia como RECEITA — a regra
+    // de DESPESA não pode ser aplicada a ela, mesmo casando pelo texto.
+    const resultado = matchRuleDoTipo('NETFLIX ESTORNO', 'RECEITA', [regraDespesa, regraReceita])
+
+    expect(resultado).toBe('cat-estorno')
+  })
+
+  it('retorna null quando só existe regra do tipo oposto', () => {
+    const regraDespesa = { ...regra({ padraoDescricao: 'netflix', categoryId: 'cat-lazer' }), tipoCategoria: 'DESPESA' as const }
+
+    const resultado = matchRuleDoTipo('NETFLIX ESTORNO', 'RECEITA', [regraDespesa])
+
+    expect(resultado).toBeNull()
+  })
+
+  it('casa normalmente quando a única regra já é do tipo certo', () => {
+    const regraDespesa = { ...regra({ padraoDescricao: 'netflix', categoryId: 'cat-lazer' }), tipoCategoria: 'DESPESA' as const }
+
+    const resultado = matchRuleDoTipo('NETFLIX MENSALIDADE', 'DESPESA', [regraDespesa])
+
+    expect(resultado).toBe('cat-lazer')
   })
 })
