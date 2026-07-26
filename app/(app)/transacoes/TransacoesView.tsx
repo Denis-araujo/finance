@@ -120,7 +120,7 @@ export function TransacoesView({
                 onClick={() => setFiltros((f) => ({ ...f, categoryId: null }))}
                 className={cn(CHIP_BASE, filtros.categoryId === null ? CHIP_ATIVO : CHIP_INATIVO)}
               >
-                Todas
+                Todas as categorias
               </button>
               {categorias.map((cat) => (
                 <button
@@ -147,7 +147,7 @@ export function TransacoesView({
                   onClick={() => setFiltros((f) => ({ ...f, conta: { tipo: 'todas' } }))}
                   className={cn(CHIP_BASE, filtros.conta.tipo === 'todas' ? CHIP_ATIVO : CHIP_INATIVO)}
                 >
-                  Todas
+                  Todas as contas
                 </button>
                 {contas.map((c) => (
                   <button
@@ -181,7 +181,7 @@ export function TransacoesView({
               <div className="flex gap-2">
                 {(
                   [
-                    { valor: null, rotulo: 'Todas' },
+                    { valor: null, rotulo: 'Todos os tipos' },
                     { valor: 'RECEITA', rotulo: 'Receita' },
                     { valor: 'DESPESA', rotulo: 'Despesa' },
                   ] as const
