@@ -1,5 +1,10 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { cn } from '@/lib/utils/cn'
 import type { Category, Currency } from '@prisma/client'
 import type { ContaComCartoes } from '@/lib/db/accounts'
+import { criarTransacao } from './actions'
 
 interface NovaTransacaoModalProps {
   aberto: boolean
@@ -9,7 +14,232 @@ interface NovaTransacaoModalProps {
   moedaBase: Currency
 }
 
-// Stub temporário — a implementação completa é feita na Task 7.
-export function NovaTransacaoModal(_props: NovaTransacaoModalProps) {
-  return null
+type Destino = { tipo: 'conta'; accountId: string } | { tipo: 'cartao'; creditCardId: string }
+
+const CHIP_BASE = 'rounded-full px-3 py-1.5 text-[12.5px] cursor-pointer transition-colors'
+const CHIP_ATIVO = 'bg-accent-soft font-semibold text-accent'
+const CHIP_INATIVO = 'bg-field text-ink-soft'
+
+function hoje(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+export function NovaTransacaoModal({
+  aberto,
+  onFechar,
+  categorias,
+  contas,
+  moedaBase,
+}: NovaTransacaoModalProps) {
+  const [tipo, setTipo] = useState<'RECEITA' | 'DESPESA'>('DESPESA')
+  const [descricao, setDescricao] = useState('')
+  const [valor, setValor] = useState('')
+  const [data, setData] = useState(hoje())
+  const [categoryId, setCategoryId] = useState<string | null>(null)
+  const [destino, setDestino] = useState<Destino | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+
+  if (!aberto) return null
+
+  const categoriasDoTipo = categorias.filter((c) => c.tipo === tipo)
+  const contaSelecionada =
+    destino?.tipo === 'conta' ? contas.find((c) => c.id === destino.accountId) : undefined
+
+  function limpar() {
+    setTipo('DESPESA')
+    setDescricao('')
+    setValor('')
+    setData(hoje())
+    setCategoryId(null)
+    setDestino(null)
+    setErro(null)
+  }
+
+  function fechar() {
+    limpar()
+    onFechar()
+  }
+
+  function confirmar() {
+    if (!destino) {
+      setErro('Escolha uma conta ou um cartão.')
+      return
+    }
+
+    startTransition(async () => {
+      const resultado = await criarTransacao({
+        descricao,
+        valor,
+        data,
+        tipo,
+        categoryId: tipo === 'DESPESA' ? categoryId : null,
+        accountId: destino.tipo === 'conta' ? destino.accountId : null,
+        creditCardId: destino.tipo === 'cartao' ? destino.creditCardId : null,
+        moeda: moedaBase,
+      })
+
+      if (!resultado.ok) {
+        setErro(resultado.error)
+        return
+      }
+
+      fechar()
+    })
+  }
+
+  return (
+    <div onClick={fechar} className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-5">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label="Nova transação"
+        className="flex w-full max-w-105 flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-card"
+      >
+        <div className="text-base font-bold text-ink-strong">Nova transação</div>
+
+        <div className="flex gap-2">
+          {(['DESPESA', 'RECEITA'] as const).map((opcao) => (
+            <button
+              key={opcao}
+              type="button"
+              onClick={() => setTipo(opcao)}
+              className={cn(
+                'flex-1 rounded-control py-2 text-center text-[13px] cursor-pointer transition-colors',
+                tipo === opcao ? CHIP_ATIVO : CHIP_INATIVO,
+              )}
+            >
+              {opcao === 'DESPESA' ? 'Despesa' : 'Receita'}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+            Descrição
+          </label>
+          <input
+            type="text"
+            value={descricao}
+            onChange={(e) => setDescricao(e.target.value)}
+            placeholder="Ex: Mercado, Uber, Freela"
+            className="rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+          />
+        </div>
+
+        <div className="flex gap-3">
+          <div className="flex flex-1 flex-col gap-1.5">
+            <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+              Valor
+            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={valor}
+              onChange={(e) => setValor(e.target.value)}
+              placeholder="0,00"
+              className="rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+            />
+          </div>
+          <div className="flex flex-1 flex-col gap-1.5">
+            <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+              Data
+            </label>
+            <input
+              type="date"
+              value={data}
+              onChange={(e) => setData(e.target.value)}
+              className="rounded-control border border-field-line bg-field px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-accent"
+            />
+          </div>
+        </div>
+
+        {tipo === 'DESPESA' && (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+              Categoria
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {categoriasDoTipo.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryId(cat.id)}
+                  className={cn(CHIP_BASE, categoryId === cat.id ? CHIP_ATIVO : CHIP_INATIVO)}
+                >
+                  {cat.nome}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+            Conta
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {contas.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setDestino({ tipo: 'conta', accountId: c.id })}
+                className={cn(
+                  CHIP_BASE,
+                  destino?.tipo === 'conta' && destino.accountId === c.id ? CHIP_ATIVO : CHIP_INATIVO,
+                )}
+              >
+                {c.nome}
+              </button>
+            ))}
+          </div>
+
+          {contaSelecionada && contaSelecionada.creditCards.length > 0 && (
+            <div className="mt-1 flex flex-col gap-1.5">
+              <label className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+                Cartões desta conta
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {contaSelecionada.creditCards.map((cartao) => (
+                  <button
+                    key={cartao.id}
+                    type="button"
+                    onClick={() => setDestino({ tipo: 'cartao', creditCardId: cartao.id })}
+                    className={cn(
+                      CHIP_BASE,
+                      destino?.tipo === 'cartao' && destino.creditCardId === cartao.id
+                        ? CHIP_ATIVO
+                        : CHIP_INATIVO,
+                    )}
+                  >
+                    {cartao.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {erro && <div className="text-[12.5px] text-danger">{erro}</div>}
+
+        <div className="flex justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={fechar}
+            className="cursor-pointer rounded-control border border-line px-4 py-2 text-[13px] font-semibold text-ink"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={confirmar}
+            disabled={pending}
+            className="cursor-pointer rounded-control bg-accent px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {pending ? 'Adicionando...' : 'Adicionar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }

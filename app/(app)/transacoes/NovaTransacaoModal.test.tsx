@@ -1,0 +1,156 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import type { Category } from '@prisma/client'
+import type { ContaComCartoes } from '@/lib/db/accounts'
+import { NovaTransacaoModal } from './NovaTransacaoModal'
+import { criarTransacao } from './actions'
+
+vi.mock('./actions', () => ({
+  criarTransacao: vi.fn(),
+}))
+
+function categoria(overrides: Partial<Category> = {}): Category {
+  return {
+    id: 'cat-1',
+    userId: 'u1',
+    nome: 'Alimentação',
+    icone: '🍽️',
+    cor: 'oklch(58% 0.16 25)',
+    tipo: 'DESPESA',
+    parentId: null,
+    ...overrides,
+  }
+}
+
+function conta(overrides: Partial<ContaComCartoes> = {}): ContaComCartoes {
+  return {
+    id: 'acc-1',
+    userId: 'u1',
+    nome: 'Conta corrente',
+    instituicao: 'Nubank',
+    tipo: 'CORRENTE',
+    moeda: 'BRL',
+    saldoAtual: 100_000,
+    arquivada: false,
+    criadoEm: new Date('2026-01-01'),
+    creditCards: [],
+    ...overrides,
+  }
+}
+
+describe('NovaTransacaoModal', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('não renderiza nada quando fechado', () => {
+    const { container } = render(
+      <NovaTransacaoModal
+        aberto={false}
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('mostra chips de categoria só para despesa', () => {
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+    expect(screen.getByText('Alimentação')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Receita' }))
+    expect(screen.queryByText('Alimentação')).not.toBeInTheDocument()
+  })
+
+  it('mostra sub-chips de cartão quando a conta selecionada tem cartão', () => {
+    const contaComCartao = conta({
+      creditCards: [
+        {
+          id: 'card-1',
+          userId: 'u1',
+          accountId: 'acc-1',
+          nome: 'Cartão Nubank',
+          bandeira: null,
+          limite: 500_000,
+          diaFechamento: 20,
+          diaVencimento: 27,
+          arquivado: false,
+          criadoEm: new Date('2026-01-01'),
+        },
+      ],
+    })
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[contaComCartao]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    expect(screen.getByRole('button', { name: 'Cartão Nubank' })).toBeInTheDocument()
+  })
+
+  it('acusa erro quando nenhuma conta ou cartão é escolhido', () => {
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={vi.fn()}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(screen.getByText('Escolha uma conta ou um cartão.')).toBeInTheDocument()
+    expect(criarTransacao).not.toHaveBeenCalled()
+  })
+
+  it('envia os dados corretos ao confirmar', async () => {
+    vi.mocked(criarTransacao).mockResolvedValue({ ok: true })
+    const onFechar = vi.fn()
+
+    render(
+      <NovaTransacaoModal
+        aberto
+        onFechar={onFechar}
+        categorias={[categoria()]}
+        contas={[conta()]}
+        moedaBase="BRL"
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Mercado, Uber, Freela'), {
+      target: { value: 'Supermercado' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '150,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Alimentação' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Conta corrente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+
+    await waitFor(() => expect(onFechar).toHaveBeenCalled())
+
+    expect(criarTransacao).toHaveBeenCalledWith(
+      expect.objectContaining({
+        descricao: 'Supermercado',
+        valor: '150,00',
+        tipo: 'DESPESA',
+        categoryId: 'cat-1',
+        accountId: 'acc-1',
+        creditCardId: null,
+        moeda: 'BRL',
+      }),
+    )
+  })
+})
