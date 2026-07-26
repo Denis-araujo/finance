@@ -90,7 +90,7 @@ export function groupByDate<T extends { data: Date }>(transacoes: T[], hoje: Dat
 
 export type FiltroConta =
   | { tipo: 'todas' }
-  | { tipo: 'conta'; accountId: string }
+  | { tipo: 'conta'; accountId: string; creditCardIds: string[] }
   | { tipo: 'cartao'; creditCardId: string }
 
 export interface Filtros {
@@ -117,7 +117,16 @@ export function filterTransactions<T extends TransacaoFiltravel>(
     if (busca && !t.descricao.toLowerCase().includes(busca)) return false
     if (filtros.categoryId && t.categoryId !== filtros.categoryId) return false
     if (filtros.tipoTransacao && t.tipo !== filtros.tipoTransacao) return false
-    if (filtros.conta.tipo === 'conta' && t.accountId !== filtros.conta.accountId) return false
+    if (filtros.conta.tipo === 'conta') {
+      // Selecionar a conta inclui as transações lançadas nos cartões dela —
+      // um cartão é "parte" da conta, não uma coisa separada. Sem isso, uma
+      // transação de cartão (accountId null, creditCardId setado) nunca
+      // apareceria ao filtrar só pela conta.
+      const pertenceAConta =
+        t.accountId === filtros.conta.accountId ||
+        (t.creditCardId !== null && filtros.conta.creditCardIds.includes(t.creditCardId))
+      if (!pertenceAConta) return false
+    }
     if (filtros.conta.tipo === 'cartao' && t.creditCardId !== filtros.conta.creditCardId) return false
     return true
   })

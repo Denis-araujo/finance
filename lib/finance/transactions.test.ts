@@ -153,9 +153,17 @@ describe('filterTransactions', () => {
   it('filtra por conta', () => {
     const resultado = filterTransactions(base, {
       ...FILTROS_VAZIOS,
-      conta: { tipo: 'conta', accountId: 'acc-1' },
+      conta: { tipo: 'conta', accountId: 'acc-1', creditCardIds: [] },
     })
     expect(resultado.map((t) => t.id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('filtrar por conta inclui as transações dos cartões dela', () => {
+    const resultado = filterTransactions(base, {
+      ...FILTROS_VAZIOS,
+      conta: { tipo: 'conta', accountId: 'acc-1', creditCardIds: ['card-1'] },
+    })
+    expect(resultado.map((t) => t.id).sort()).toEqual(['a', 'b', 'c'])
   })
 
   it('filtra por cartão', () => {
@@ -170,7 +178,7 @@ describe('filterTransactions', () => {
     const resultado = filterTransactions(base, {
       ...FILTROS_VAZIOS,
       tipoTransacao: 'DESPESA',
-      conta: { tipo: 'conta', accountId: 'acc-1' },
+      conta: { tipo: 'conta', accountId: 'acc-1', creditCardIds: [] },
     })
     expect(resultado.map((t) => t.id)).toEqual(['a'])
   })

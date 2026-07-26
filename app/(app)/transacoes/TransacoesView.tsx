@@ -151,7 +151,14 @@ export function TransacoesView({
                   key={c.id}
                   type="button"
                   onClick={() =>
-                    setFiltros((f) => ({ ...f, conta: { tipo: 'conta', accountId: c.id } }))
+                    setFiltros((f) => ({
+                      ...f,
+                      conta: {
+                        tipo: 'conta',
+                        accountId: c.id,
+                        creditCardIds: c.creditCards.map((cc) => cc.id),
+                      },
+                    }))
                   }
                   className={cn(
                     CHIP_BASE,
