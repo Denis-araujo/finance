@@ -749,7 +749,7 @@ import { computeTotals, isSameMonth } from '@/lib/finance/transactions'
 import { Card, CardEyebrow } from '@/components/ui/Card'
 
 export default async function ContasPage() {
-  const userId = (await auth())!.user!.id
+  const userId = (await auth())!.user!.id!
 
   const [contas, transacoes, perfil] = await Promise.all([
     listAccounts(userId),
@@ -1716,7 +1716,7 @@ import { listAccounts } from '@/lib/db/accounts'
 import { TransacoesView } from './TransacoesView'
 
 export default async function TransacoesPage() {
-  const userId = (await auth())!.user!.id
+  const userId = (await auth())!.user!.id!
 
   const [transacoes, categorias, contas, perfil] = await Promise.all([
     listTransactions(userId),
