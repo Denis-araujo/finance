@@ -67,9 +67,21 @@ export function CategoriasModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Categorias e regras"
-        className="flex max-h-[85vh] w-full max-w-105 flex-col gap-4 overflow-auto rounded-[16px] border border-line bg-surface p-6 shadow-card"
+        className="flex max-h-[85vh] w-full max-w-[480px] flex-col gap-4 overflow-auto rounded-[16px] border border-line bg-surface p-6 shadow-card"
       >
         <div className="text-base font-bold text-ink-strong">Categorias e regras</div>
+
+        <div className="flex gap-1.5 rounded-[9px] bg-field p-1">
+          <div className="flex-1 cursor-pointer rounded-[7px] bg-accent py-2 text-center text-[13px] text-white transition-colors">
+            Categorias
+          </div>
+          <div
+            title="Em breve"
+            className="flex-1 cursor-not-allowed rounded-[7px] py-2 text-center text-[13px] text-ink-faint opacity-50 transition-colors"
+          >
+            Regras automáticas
+          </div>
+        </div>
 
         <div className="flex items-center justify-end">
           <button
