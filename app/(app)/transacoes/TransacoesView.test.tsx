@@ -272,4 +272,26 @@ describe('TransacoesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Categorias e regras' }))
     expect(screen.queryByText('75% dos gastos')).not.toBeInTheDocument()
   })
+
+  it('filtra por período', () => {
+    renderView({
+      transacoesIniciais: [
+        transacao({ id: 'antes', descricao: 'Antes', data: new Date('2026-07-01') }),
+        transacao({ id: 'meio', descricao: 'Meio', data: new Date('2026-07-15') }),
+        transacao({ id: 'depois', descricao: 'Depois', data: new Date('2026-07-31') }),
+      ],
+      categorias: [categoria()],
+    })
+
+    fireEvent.change(screen.getByLabelText('Data de início'), {
+      target: { value: '2026-07-10' },
+    })
+    fireEvent.change(screen.getByLabelText('Data de fim'), {
+      target: { value: '2026-07-20' },
+    })
+
+    expect(screen.getByText('Meio')).toBeInTheDocument()
+    expect(screen.queryByText('Antes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Depois')).not.toBeInTheDocument()
+  })
 })

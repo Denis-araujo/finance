@@ -221,4 +221,41 @@ describe('filterTransactions', () => {
     })
     expect(resultado.map((t) => t.id)).toEqual(['a'])
   })
+
+  describe('por período', () => {
+    const porData = [
+      tx({ id: 'antes', data: new Date('2026-07-01') }),
+      tx({ id: 'meio', data: new Date('2026-07-15') }),
+      tx({ id: 'depois', data: new Date('2026-07-31') }),
+    ]
+
+    it('filtra a partir de uma data de início', () => {
+      const resultado = filterTransactions(porData, {
+        ...FILTROS_VAZIOS,
+        periodo: { inicio: new Date('2026-07-15'), fim: null },
+      })
+      expect(resultado.map((t) => t.id).sort()).toEqual(['depois', 'meio'])
+    })
+
+    it('filtra até uma data de fim', () => {
+      const resultado = filterTransactions(porData, {
+        ...FILTROS_VAZIOS,
+        periodo: { inicio: null, fim: new Date('2026-07-15') },
+      })
+      expect(resultado.map((t) => t.id).sort()).toEqual(['antes', 'meio'])
+    })
+
+    it('filtra por um intervalo fechado', () => {
+      const resultado = filterTransactions(porData, {
+        ...FILTROS_VAZIOS,
+        periodo: { inicio: new Date('2026-07-10'), fim: new Date('2026-07-20') },
+      })
+      expect(resultado.map((t) => t.id)).toEqual(['meio'])
+    })
+
+    it('sem período retorna tudo', () => {
+      const resultado = filterTransactions(porData, FILTROS_VAZIOS)
+      expect(resultado).toHaveLength(3)
+    })
+  })
 })

@@ -120,11 +120,17 @@ export type FiltroConta =
   | { tipo: 'conta'; accountId: string; creditCardIds: string[] }
   | { tipo: 'cartao'; creditCardId: string }
 
+export interface FiltroPeriodo {
+  inicio: Date | null
+  fim: Date | null
+}
+
 export interface Filtros {
   busca: string
   categoryId: string | null
   conta: FiltroConta
   tipoTransacao: TipoTransacao | null
+  periodo: FiltroPeriodo
 }
 
 export const FILTROS_VAZIOS: Filtros = {
@@ -132,6 +138,7 @@ export const FILTROS_VAZIOS: Filtros = {
   categoryId: null,
   conta: { tipo: 'todas' },
   tipoTransacao: null,
+  periodo: { inicio: null, fim: null },
 }
 
 export function filterTransactions<T extends TransacaoFiltravel>(
@@ -155,6 +162,8 @@ export function filterTransactions<T extends TransacaoFiltravel>(
       if (!pertenceAConta) return false
     }
     if (filtros.conta.tipo === 'cartao' && t.creditCardId !== filtros.conta.creditCardId) return false
+    if (filtros.periodo.inicio && t.data.getTime() < filtros.periodo.inicio.getTime()) return false
+    if (filtros.periodo.fim && t.data.getTime() > filtros.periodo.fim.getTime()) return false
     return true
   })
 }

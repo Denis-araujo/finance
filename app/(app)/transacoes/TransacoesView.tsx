@@ -258,6 +258,45 @@ export function TransacoesView({
                 ))}
               </div>
             </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="text-[11px] font-semibold tracking-[0.04em] text-ink-faint uppercase">
+                Período
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  aria-label="Data de início"
+                  value={filtros.periodo.inicio ? filtros.periodo.inicio.toISOString().slice(0, 10) : ''}
+                  onChange={(e) =>
+                    setFiltros((f) => ({
+                      ...f,
+                      periodo: {
+                        ...f.periodo,
+                        inicio: e.target.value ? new Date(e.target.value) : null,
+                      },
+                    }))
+                  }
+                  className="rounded-control border border-field-line bg-field px-2.5 py-1.5 text-[12.5px] text-ink outline-none focus:border-accent"
+                />
+                <span className="text-[12.5px] text-ink-soft">até</span>
+                <input
+                  type="date"
+                  aria-label="Data de fim"
+                  value={filtros.periodo.fim ? filtros.periodo.fim.toISOString().slice(0, 10) : ''}
+                  onChange={(e) =>
+                    setFiltros((f) => ({
+                      ...f,
+                      periodo: {
+                        ...f.periodo,
+                        fim: e.target.value ? new Date(e.target.value) : null,
+                      },
+                    }))
+                  }
+                  className="rounded-control border border-field-line bg-field px-2.5 py-1.5 text-[12.5px] text-ink outline-none focus:border-accent"
+                />
+              </div>
+            </div>
           </div>
 
           {(() => {
