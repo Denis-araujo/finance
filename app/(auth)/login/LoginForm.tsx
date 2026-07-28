@@ -26,26 +26,34 @@ export function LoginForm() {
   async function onSubmit(formData: FormData) {
     setErro(null)
 
-    if (isSignup) {
-      const resultado = await cadastrar(formData)
-      if (!resultado.ok) {
-        setErro(resultado.error)
+    // O try/catch existe porque `cadastrar` e `signIn` podem lançar (erro do
+    // banco, rede caindo, 500 do endpoint de auth). Sem ele a rejeição some
+    // silenciosamente e o usuário fica olhando o formulário sem navegação e
+    // sem mensagem — sem nenhuma pista do que aconteceu.
+    try {
+      if (isSignup) {
+        const resultado = await cadastrar(formData)
+        if (!resultado.ok) {
+          setErro(resultado.error)
+          return
+        }
+      }
+
+      const login = await signIn('credentials', {
+        email: formData.get('email'),
+        password: formData.get('password'),
+        redirect: false,
+      })
+
+      if (login?.error) {
+        setErro('E-mail ou senha incorretos.')
         return
       }
+
+      router.push(isSignup ? '/boas-vindas' : '/dashboard')
+    } catch {
+      setErro('Não foi possível concluir agora. Tente novamente.')
     }
-
-    const login = await signIn('credentials', {
-      email: formData.get('email'),
-      password: formData.get('password'),
-      redirect: false,
-    })
-
-    if (login?.error) {
-      setErro('E-mail ou senha incorretos.')
-      return
-    }
-
-    router.push(isSignup ? '/boas-vindas' : '/dashboard')
   }
 
   const classeAba = (ativa: boolean) =>
@@ -110,7 +118,13 @@ export function LoginForm() {
         <span className="h-px flex-1 bg-line" />
       </div>
 
-      <form action={(fd) => startTransition(() => { void onSubmit(fd) })}>
+      {/*
+        A callback é async e aguardada: com `void onSubmit(fd)` a transição
+        encerrava na hora, `pendente` voltava a false com a requisição ainda
+        em voo, e o botão reabilitava — dando para enviar duas vezes e
+        derrubar o segundo envio no e-mail duplicado.
+      */}
+      <form action={(fd) => startTransition(async () => { await onSubmit(fd) })}>
         <div className="flex flex-col gap-2.5">
           <Input
             type="email"
