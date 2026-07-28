@@ -2,7 +2,7 @@ import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
 import { listCategories } from '@/lib/db/categories'
 import { findTransactionsInRange } from '@/lib/db/reports'
-import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { todayLocal } from '@/lib/utils/todayLocal'
 import {
   startOfMonth,
   endOfMonth,
@@ -24,7 +24,7 @@ export default async function RelatoriosPage() {
   const session = (await auth())!
   const userId = session.user!.id!
 
-  const today = hojeLocal()
+  const today = todayLocal()
   const currentMonth = startOfMonth(today)
   const previousMonthDate = previousMonth(today)
   const months = lastNMonths(today, WINDOW_MONTHS)

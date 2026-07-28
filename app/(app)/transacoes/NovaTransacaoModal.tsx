@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils/cn'
 import type { Category, Currency } from '@prisma/client'
 import type { ContaComCartoes } from '@/lib/db/accounts'
 import { MOEDAS } from '@/lib/finance/types'
-import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { todayLocal } from '@/lib/utils/todayLocal'
 import { criarTransacao } from './actions'
 
 interface NovaTransacaoModalProps {
@@ -23,7 +23,7 @@ const CHIP_ATIVO = 'bg-accent font-semibold text-white'
 const CHIP_INATIVO = 'bg-field text-ink-soft'
 
 function hoje(): string {
-  return hojeLocal().toISOString().slice(0, 10)
+  return todayLocal().toISOString().slice(0, 10)
 }
 
 function separadoresPorMoeda(moeda: Currency): { decimal: string; milhar: string } {

@@ -4,7 +4,7 @@ import { listTransactions } from '@/lib/db/transactions'
 import { getProfile } from '@/lib/db/profile'
 import { formatMoney } from '@/lib/finance/money'
 import { computeTotals, isSameMonth } from '@/lib/finance/transactions'
-import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { todayLocal } from '@/lib/utils/todayLocal'
 import { Card, CardEyebrow } from '@/components/ui/Card'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 
@@ -19,8 +19,8 @@ export default async function ContasPage() {
   ])
 
   const moedaBase = perfil!.moedaBase
-  const hoje = hojeLocal()
-  const totaisDoMes = computeTotals(transacoes.filter((t) => isSameMonth(t.data, hoje)))
+  const today = todayLocal()
+  const totaisDoMes = computeTotals(transacoes.filter((t) => isSameMonth(t.data, today)))
   const saldoConsolidado = contas.reduce((soma, conta) => soma + conta.saldoAtual, 0)
 
   return (

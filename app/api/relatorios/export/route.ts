@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth'
 import { findTransactionsInRange } from '@/lib/db/reports'
 import { serializeTransactionsCsv } from '@/lib/finance/csv'
 import { startOfMonth, endOfMonth } from '@/lib/finance/period'
-import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { todayLocal } from '@/lib/utils/todayLocal'
 
 /** Byte order mark UTF-8. Ver o comentário na resposta, abaixo. */
 const BOM = '\uFEFF'
@@ -21,7 +21,7 @@ export async function GET() {
     return NextResponse.json({ ok: false, error: 'Sessão expirada.' }, { status: 401 })
   }
 
-  const today = hojeLocal()
+  const today = todayLocal()
   const transactions = await findTransactionsInRange(
     session.user.id,
     startOfMonth(today),

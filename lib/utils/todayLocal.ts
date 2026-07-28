@@ -7,8 +7,8 @@
  * de truncar corrige isso — o resultado, ao formatar em UTC, mostra o
  * calendário local.
  */
-export function hojeLocal(): Date {
-  const agora = new Date()
-  const dataLocal = new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000)
-  return new Date(dataLocal.toISOString().slice(0, 10))
+export function todayLocal(): Date {
+  const now = new Date()
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+  return new Date(local.toISOString().slice(0, 10))
 }

@@ -6,7 +6,7 @@ import type { Category, Currency } from '@prisma/client'
 import type { ImportComLinhas } from '@/lib/db/imports'
 import { formatMoney } from '@/lib/finance/money'
 import { groupByDate } from '@/lib/finance/transactions'
-import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { todayLocal } from '@/lib/utils/todayLocal'
 import { recategorizarLinha, excluirLinha, confirmarImportacao } from './actions'
 
 type Linha = ImportComLinhas['transactions'][number]
@@ -32,7 +32,7 @@ export function RevisaoImportacao({
   const [pending, startTransition] = useTransition()
 
   const grupos = useMemo(
-    () => groupByDate(importacao.transactions, hojeLocal()),
+    () => groupByDate(importacao.transactions, todayLocal()),
     [importacao.transactions],
   )
   const concluida = importacao.status === 'CONCLUIDA'

@@ -2,7 +2,7 @@ import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
 import { listCategories } from '@/lib/db/categories'
 import { findTransactionsInRange, findAccountBalances } from '@/lib/db/reports'
-import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { todayLocal } from '@/lib/utils/todayLocal'
 import { startOfMonth, endOfMonth, previousMonth } from '@/lib/finance/period'
 import { computeNetWorth } from '@/lib/finance/netWorth'
 import { computeWeeklySeries } from '@/lib/finance/series'
@@ -25,7 +25,7 @@ export default async function DashboardPage() {
   const session = (await auth())!
   const userId = session.user!.id!
 
-  const today = hojeLocal()
+  const today = todayLocal()
   const currentMonth = startOfMonth(today)
   const previousMonthDate = previousMonth(today)
 

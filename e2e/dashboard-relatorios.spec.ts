@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { todayLocal } from '../lib/utils/todayLocal'
 
 // Mesma URL do banco de teste de playwright.config.ts. O processo do runner
 // é separado do dev server, então a conexão é montada direto.
@@ -11,7 +12,7 @@ const prisma = new PrismaClient({
 })
 
 function uniqueEmail() {
-  return `teste-relatorios-${Date.now()}@exemplo.com`
+  return `teste-relatorios-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
 }
 
 async function signUpAndOnboard(page: Page, email: string) {
@@ -55,7 +56,12 @@ async function seedData(email: string) {
     where: { userId: user.id, nome: 'Alimentação' },
   })
 
-  const today = new Date()
+  // `todayLocal()`, e não `new Date()` com getters UTC: o app decide o mês
+  // corrente pelo calendário local (lib/utils/todayLocal.ts). No último dia
+  // do mês, depois das ~21h em Brasília, o UTC já virou o mês seguinte — o
+  // seed cairia em agosto enquanto o Dashboard renderiza julho, e as
+  // asserções falhariam sem nada ter mudado no código.
+  const today = todayLocal()
   const dayOfMonth = (day: number) =>
     new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), day))
 

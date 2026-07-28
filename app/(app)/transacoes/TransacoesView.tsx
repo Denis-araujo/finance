@@ -15,7 +15,7 @@ import type { TransacaoComRelacoes } from '@/lib/db/transactions'
 import type { ContaComCartoes } from '@/lib/db/accounts'
 import type { RegraComCategoria } from '@/lib/db/categoryRules'
 import type { Category, Currency } from '@prisma/client'
-import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { todayLocal } from '@/lib/utils/todayLocal'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 import { CardEyebrow } from '@/components/ui/Card'
 import { recategorizarTransacao } from './actions'
@@ -76,8 +76,8 @@ export function TransacoesView({
     if (filtroConta.tipo === 'cartao') return c.creditCards.some((cc) => cc.id === filtroConta.creditCardId)
     return false
   })
-  // "Hoje" no calendário local — ver lib/utils/hojeLocal.ts.
-  const grupos = useMemo(() => groupByDate(filtradas, hojeLocal()), [filtradas])
+  // "Hoje" no calendário local — ver lib/utils/todayLocal.ts.
+  const grupos = useMemo(() => groupByDate(filtradas, todayLocal()), [filtradas])
   const totais = computeTotals(filtradas)
 
   function limparFiltros() {
