@@ -14,8 +14,8 @@ describe('startOfMonth', () => {
   })
 
   it('é idempotente sobre um início de mês', () => {
-    const inicio = new Date('2026-07-01T00:00:00Z')
-    expect(startOfMonth(inicio)).toEqual(inicio)
+    const start = new Date('2026-07-01T00:00:00Z')
+    expect(startOfMonth(start)).toEqual(start)
   })
 })
 
@@ -55,8 +55,8 @@ describe('previousMonth', () => {
 
 describe('lastNMonths', () => {
   it('devolve n meses terminando no mês da referência, em ordem crescente', () => {
-    const meses = lastNMonths(new Date('2026-07-20T00:00:00Z'), 3)
-    expect(meses).toEqual([
+    const months = lastNMonths(new Date('2026-07-20T00:00:00Z'), 3)
+    expect(months).toEqual([
       new Date('2026-05-01T00:00:00Z'),
       new Date('2026-06-01T00:00:00Z'),
       new Date('2026-07-01T00:00:00Z'),
@@ -64,9 +64,9 @@ describe('lastNMonths', () => {
   })
 
   it('atravessa a virada de ano', () => {
-    const meses = lastNMonths(new Date('2026-02-10T00:00:00Z'), 4)
-    expect(meses[0]).toEqual(new Date('2025-11-01T00:00:00Z'))
-    expect(meses[3]).toEqual(new Date('2026-02-01T00:00:00Z'))
+    const months = lastNMonths(new Date('2026-02-10T00:00:00Z'), 4)
+    expect(months[0]).toEqual(new Date('2025-11-01T00:00:00Z'))
+    expect(months[3]).toEqual(new Date('2026-02-01T00:00:00Z'))
   })
 
   it('n = 1 devolve só o mês corrente', () => {

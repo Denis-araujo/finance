@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { serializeTransactionsCsv, type ExportableTransaction } from './csv'
 
-const CABECALHO = 'Data,Valor,Descrição,Categoria,Conta'
+const HEADER = 'Data,Valor,Descrição,Categoria,Conta'
 
 function tx(overrides: Partial<ExportableTransaction> = {}): ExportableTransaction {
   return {
@@ -16,12 +16,12 @@ function tx(overrides: Partial<ExportableTransaction> = {}): ExportableTransacti
 
 describe('serializeTransactionsCsv', () => {
   it('devolve só o cabeçalho quando não há transações', () => {
-    expect(serializeTransactionsCsv([])).toBe(CABECALHO)
+    expect(serializeTransactionsCsv([])).toBe(HEADER)
   })
 
   it('escreve despesa com valor negativo, no formato do extrato', () => {
     const csv = serializeTransactionsCsv([tx()])
-    expect(csv).toBe(`${CABECALHO}\n2026-07-20,-34.50,Supermercado,Alimentação,Conta corrente`)
+    expect(csv).toBe(`${HEADER}\n2026-07-20,-34.50,Supermercado,Alimentação,Conta corrente`)
   })
 
   it('escreve receita com valor positivo', () => {

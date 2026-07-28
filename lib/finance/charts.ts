@@ -53,8 +53,8 @@ export function linePoints(
 ): Point[] {
   if (values.length === 0) return []
 
-  const teto = Math.max(...values, max ?? 0)
-  const toY = linearScale([0, teto], [height, 0])
+  const ceiling = Math.max(...values, max ?? 0)
+  const toY = linearScale([0, ceiling], [height, 0])
   // Um único valor não tem espaçamento a distribuir; o ponto fica na
   // esquerda do viewBox em vez de dividir por zero.
   const step = values.length === 1 ? 0 : width / (values.length - 1)

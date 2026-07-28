@@ -15,103 +15,103 @@ function tx(overrides: Partial<AggregableTransaction> = {}): AggregableTransacti
   }
 }
 
-const JULHO = new Date('2026-07-01T00:00:00Z')
-const JUNHO = new Date('2026-06-01T00:00:00Z')
+const JULY = new Date('2026-07-01T00:00:00Z')
+const JUNE = new Date('2026-06-01T00:00:00Z')
 
 describe('computeMonthlySeries', () => {
   it('devolve um ponto por mês pedido, mesmo sem transações', () => {
-    const serie = computeMonthlySeries([], [JUNHO, JULHO])
-    expect(serie).toEqual([
-      { month: JUNHO, expenses: 0 },
-      { month: JULHO, expenses: 0 },
+    const series = computeMonthlySeries([], [JUNE, JULY])
+    expect(series).toEqual([
+      { month: JUNE, expenses: 0 },
+      { month: JULY, expenses: 0 },
     ])
   })
 
   it('soma despesas no mês certo', () => {
-    const serie = computeMonthlySeries(
+    const series = computeMonthlySeries(
       [
         tx({ date: new Date('2026-06-15T00:00:00Z'), amount: 5_000 }),
         tx({ date: new Date('2026-07-02T00:00:00Z'), amount: 3_000 }),
         tx({ date: new Date('2026-07-20T00:00:00Z'), amount: 2_000 }),
       ],
-      [JUNHO, JULHO],
+      [JUNE, JULY],
     )
 
-    expect(serie[0].expenses).toBe(5_000)
-    expect(serie[1].expenses).toBe(5_000)
+    expect(series[0].expenses).toBe(5_000)
+    expect(series[1].expenses).toBe(5_000)
   })
 
   it('ignora receitas', () => {
-    const serie = computeMonthlySeries([tx({ kind: 'RECEITA', amount: 900_000 })], [JULHO])
-    expect(serie[0].expenses).toBe(0)
+    const series = computeMonthlySeries([tx({ kind: 'RECEITA', amount: 900_000 })], [JULY])
+    expect(series[0].expenses).toBe(0)
   })
 
   it('ignora transferências', () => {
-    const serie = computeMonthlySeries([tx({ kind: 'TRANSFERENCIA', amount: 900_000 })], [JULHO])
-    expect(serie[0].expenses).toBe(0)
+    const series = computeMonthlySeries([tx({ kind: 'TRANSFERENCIA', amount: 900_000 })], [JULY])
+    expect(series[0].expenses).toBe(0)
   })
 
   it('põe o dia 1 e o último dia no mês correto', () => {
-    const serie = computeMonthlySeries(
+    const series = computeMonthlySeries(
       [
         tx({ date: new Date('2026-07-01T00:00:00Z'), amount: 1_000 }),
         tx({ date: new Date('2026-07-31T00:00:00Z'), amount: 2_000 }),
       ],
-      [JUNHO, JULHO],
+      [JUNE, JULY],
     )
 
-    expect(serie[0].expenses).toBe(0)
-    expect(serie[1].expenses).toBe(3_000)
+    expect(series[0].expenses).toBe(0)
+    expect(series[1].expenses).toBe(3_000)
   })
 })
 
 describe('computeWeeklySeries', () => {
   it('devolve 5 semanas num mês de 31 dias, zeradas quando não há dados', () => {
-    const semanas = computeWeeklySeries([], JULHO)
-    expect(semanas).toHaveLength(5)
-    expect(semanas.map((s) => s.label)).toEqual(['S1', 'S2', 'S3', 'S4', 'S5'])
-    expect(semanas.every((s) => s.income === 0 && s.expenses === 0 && s.net === 0)).toBe(true)
+    const weeks = computeWeeklySeries([], JULY)
+    expect(weeks).toHaveLength(5)
+    expect(weeks.map((s) => s.label)).toEqual(['S1', 'S2', 'S3', 'S4', 'S5'])
+    expect(weeks.every((s) => s.income === 0 && s.expenses === 0 && s.net === 0)).toBe(true)
   })
 
   it('devolve 4 semanas em fevereiro de 28 dias', () => {
-    const semanas = computeWeeklySeries([], new Date('2026-02-01T00:00:00Z'))
-    expect(semanas).toHaveLength(4)
+    const weeks = computeWeeklySeries([], new Date('2026-02-01T00:00:00Z'))
+    expect(weeks).toHaveLength(4)
   })
 
   it('distribui por faixa de dia do mês', () => {
-    const semanas = computeWeeklySeries(
+    const weeks = computeWeeklySeries(
       [
         tx({ date: new Date('2026-07-01T00:00:00Z'), amount: 1_000 }),
         tx({ date: new Date('2026-07-07T00:00:00Z'), amount: 2_000 }),
         tx({ date: new Date('2026-07-08T00:00:00Z'), amount: 4_000 }),
         tx({ date: new Date('2026-07-30T00:00:00Z'), amount: 8_000 }),
       ],
-      JULHO,
+      JULY,
     )
 
-    expect(semanas[0].expenses).toBe(3_000)
-    expect(semanas[1].expenses).toBe(4_000)
-    expect(semanas[4].expenses).toBe(8_000)
+    expect(weeks[0].expenses).toBe(3_000)
+    expect(weeks[1].expenses).toBe(4_000)
+    expect(weeks[4].expenses).toBe(8_000)
   })
 
   it('separa receitas de despesas e calcula o líquido', () => {
-    const semanas = computeWeeklySeries(
+    const weeks = computeWeeklySeries(
       [
         tx({ date: new Date('2026-07-03T00:00:00Z'), amount: 10_000, kind: 'RECEITA' }),
         tx({ date: new Date('2026-07-04T00:00:00Z'), amount: 4_000, kind: 'DESPESA' }),
       ],
-      JULHO,
+      JULY,
     )
 
-    expect(semanas[0]).toEqual({ label: 'S1', income: 10_000, expenses: 4_000, net: 6_000 })
+    expect(weeks[0]).toEqual({ label: 'S1', income: 10_000, expenses: 4_000, net: 6_000 })
   })
 
   it('ignora transações de outro mês', () => {
-    const semanas = computeWeeklySeries(
+    const weeks = computeWeeklySeries(
       [tx({ date: new Date('2026-06-05T00:00:00Z'), amount: 9_000 })],
-      JULHO,
+      JULY,
     )
-    expect(semanas.every((s) => s.expenses === 0)).toBe(true)
+    expect(weeks.every((s) => s.expenses === 0)).toBe(true)
   })
 })
 
