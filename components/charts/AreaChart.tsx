@@ -29,7 +29,11 @@ export function AreaChart({
 
   // Série toda em zero não é "um gráfico rasteiro", é ausência de dado —
   // desenhar a linha na base sugeriria que houve movimento de valor zero.
-  const hasData = values.some((value) => value !== 0)
+  // A série de comparação também conta: com o toggle "comparar com mês
+  // anterior" ligado, um mês corrente ainda zerado (ex.: dia 2) não pode
+  // esconder os dados reais do mês anterior atrás do estado vazio.
+  const hasData =
+    values.some((value) => value !== 0) || (comparisonValues?.some((value) => value !== 0) ?? false)
   if (!hasData) {
     return (
       <div className="flex h-50 items-center justify-center text-[13px] text-ink-soft">

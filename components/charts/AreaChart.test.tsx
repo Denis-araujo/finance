@@ -25,6 +25,15 @@ describe('AreaChart', () => {
     expect(screen.getByText('Sem dados neste período')).toBeInTheDocument()
   })
 
+  it('não mostra o estado vazio quando a série de comparação tem dados, mesmo com a principal zerada', () => {
+    // Cenário do toggle "comparar com mês anterior": dia 2 do mês, ainda sem
+    // despesas este mês, mas o mês anterior tem dado real — o gráfico não
+    // pode esconder essa comparação atrás do estado vazio.
+    const { container } = renderChart({ values: [0, 0, 0], comparisonValues: [10, 20, 30] })
+    expect(screen.queryByText('Sem dados neste período')).not.toBeInTheDocument()
+    expect(container.querySelector('polyline')).toBeInTheDocument()
+  })
+
   it('desenha a linha e a área quando há dados', () => {
     const { container } = renderChart()
     expect(container.querySelector('polyline')).toBeInTheDocument()
