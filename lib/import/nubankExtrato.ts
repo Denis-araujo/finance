@@ -58,18 +58,29 @@ export function parseDataIso(texto: string): Date | null {
 }
 
 /**
- * O valor do extrato vem sempre com ponto decimal, independente da moeda da
- * conta — é formato de arquivo, não de exibição. Por isso o parse é direto
- * e não passa por `parseMoney`, que interpreta vírgula como decimal em BRL
- * e leria "1,50" como 1.50 quando o arquivo quis dizer mil e quinhentos.
+ * O valor do extrato/fatura vem em formato pt-BR: vírgula como separador
+ * decimal, ponto como separador de milhar (ex.: "2.816,09"), e em estornos
+ * o sinal de negativo pode vir separado do número por um espaço
+ * (ex.: "- 2.816,09"). Validado contra um export real do Nubank — a
+ * suposição anterior (ponto decimal, independente da moeda da conta) não
+ * se confirmou; o formato do arquivo é sempre pt-BR, não o formato de
+ * exibição da conta de destino, por isso o parse não delega a `parseMoney`.
  */
 export function parseValorCsv(texto: string): number | null {
-  if (!/^-?\d+(\.\d+)?$/.test(texto.trim())) return null
+  const semEspacos = texto.trim().replace(/\s+/g, '')
+  if (semEspacos === '') return null
 
-  const decimal = Number(texto.trim())
+  const negativo = semEspacos.startsWith('-')
+  const corpo = negativo ? semEspacos.slice(1) : semEspacos
+
+  if (!/^(\d{1,3}(\.\d{3})*|\d+)(,\d{1,2})?$/.test(corpo)) return null
+
+  const normalizado = corpo.replace(/\./g, '').replace(',', '.')
+  const decimal = Number(normalizado)
   if (!Number.isFinite(decimal)) return null
 
-  return Math.round(decimal * 100)
+  const centavos = Math.round(decimal * 100)
+  return negativo ? -centavos : centavos
 }
 
 export function separarLinhas(csv: string): string[] {

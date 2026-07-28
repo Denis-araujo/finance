@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseNubankExtrato } from './nubankExtrato'
+import { parseNubankExtrato, parseValorCsv } from './nubankExtrato'
 
 const CABECALHO = 'Data,Valor,Identificador,Descrição'
 
@@ -21,7 +21,7 @@ describe('parseNubankExtrato', () => {
 
   it('lê valor negativo como despesa, com valor positivo em centavos', () => {
     const resultado = parseNubankExtrato(
-      `${CABECALHO}\n2026-07-20,-34.50,abc-123,Supermercado`,
+      `${CABECALHO}\n2026-07-20,"-34,50",abc-123,Supermercado`,
     )
     if (!resultado.ok) throw new Error('esperava sucesso')
 
@@ -35,7 +35,7 @@ describe('parseNubankExtrato', () => {
   })
 
   it('lê valor positivo como receita', () => {
-    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-07-01,5000.00,abc,Salário`)
+    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-07-01,"5000,00",abc,Salário`)
     if (!resultado.ok) throw new Error('esperava sucesso')
 
     expect(resultado.linhas[0].tipo).toBe('RECEITA')
@@ -44,7 +44,7 @@ describe('parseNubankExtrato', () => {
 
   it('conta linha malformada e mantém as válidas', () => {
     const resultado = parseNubankExtrato(
-      `${CABECALHO}\n2026-07-20,-10.00,abc,Válida\nlinha quebrada\n2026-07-21,-20.00,def,Também válida`,
+      `${CABECALHO}\n2026-07-20,"-10,00",abc,Válida\nlinha quebrada\n2026-07-21,"-20,00",def,Também válida`,
     )
     if (!resultado.ok) throw new Error('esperava sucesso')
 
@@ -53,7 +53,7 @@ describe('parseNubankExtrato', () => {
   })
 
   it('descarta linha com data inválida', () => {
-    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-13-45,-10.00,abc,Data ruim`)
+    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-13-45,"-10,00",abc,Data ruim`)
     if (!resultado.ok) throw new Error('esperava sucesso')
 
     expect(resultado.linhas).toHaveLength(0)
@@ -68,7 +68,7 @@ describe('parseNubankExtrato', () => {
   })
 
   it('descarta linha de valor zero', () => {
-    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-07-20,0.00,abc,Zerada`)
+    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-07-20,"0,00",abc,Zerada`)
     if (!resultado.ok) throw new Error('esperava sucesso')
 
     expect(resultado.malformadas).toBe(1)
@@ -76,7 +76,7 @@ describe('parseNubankExtrato', () => {
 
   it('preserva vírgula dentro de descrição entre aspas', () => {
     const resultado = parseNubankExtrato(
-      `${CABECALHO}\n2026-07-20,-10.00,abc,"Loja, filial centro"`,
+      `${CABECALHO}\n2026-07-20,"-10,00",abc,"Loja, filial centro"`,
     )
     if (!resultado.ok) throw new Error('esperava sucesso')
 
@@ -84,7 +84,7 @@ describe('parseNubankExtrato', () => {
   })
 
   it('ignora linhas em branco no fim do arquivo', () => {
-    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-07-20,-10.00,abc,Compra\n\n`)
+    const resultado = parseNubankExtrato(`${CABECALHO}\n2026-07-20,"-10,00",abc,Compra\n\n`)
     if (!resultado.ok) throw new Error('esperava sucesso')
 
     expect(resultado.linhas).toHaveLength(1)
@@ -93,11 +93,48 @@ describe('parseNubankExtrato', () => {
 
   it('tolera CRLF (arquivo salvo no Windows)', () => {
     const resultado = parseNubankExtrato(
-      `${CABECALHO}\r\n2026-07-20,-10.00,abc,Compra\r\n`,
+      `${CABECALHO}\r\n2026-07-20,"-10,00",abc,Compra\r\n`,
     )
     if (!resultado.ok) throw new Error('esperava sucesso')
 
     expect(resultado.linhas).toHaveLength(1)
     expect(resultado.linhas[0].descricao).toBe('Compra')
+  })
+})
+
+describe('parseValorCsv', () => {
+  it('lê valor simples com vírgula decimal', () => {
+    expect(parseValorCsv('14,00')).toBe(1400)
+    expect(parseValorCsv('6,35')).toBe(635)
+  })
+
+  it('lê valor com separador de milhar (ponto)', () => {
+    expect(parseValorCsv('2.816,09')).toBe(281609)
+  })
+
+  it('lê negativo com o sinal colado ao número', () => {
+    expect(parseValorCsv('-153,22')).toBe(-15322)
+  })
+
+  it('lê negativo com espaço entre o sinal e o número (formato de estorno do Nubank)', () => {
+    expect(parseValorCsv('- 2.816,09')).toBe(-281609)
+  })
+
+  it('rejeita formato com ponto decimal (não é mais o formato do arquivo)', () => {
+    expect(parseValorCsv('34.50')).toBeNull()
+  })
+
+  it('rejeita texto não numérico', () => {
+    expect(parseValorCsv('abc')).toBeNull()
+  })
+
+  it('rejeita string vazia', () => {
+    expect(parseValorCsv('')).toBeNull()
+    expect(parseValorCsv('   ')).toBeNull()
+  })
+
+  it('aceita valor inteiro, com ou sem separador de milhar', () => {
+    expect(parseValorCsv('1.000')).toBe(100_000)
+    expect(parseValorCsv('1000')).toBe(100_000)
   })
 })
