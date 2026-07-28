@@ -17,9 +17,9 @@ function emailUnico() {
 
 const CSV_EXTRATO = [
   'Data,Valor,Identificador,Descrição',
-  '2026-07-20,-34.50,id-1,Supermercado Extra',
-  '2026-07-21,-22.00,id-2,UBER TRIP 001',
-  '2026-07-22,5000.00,id-3,Salário',
+  '2026-07-20,"-34,50",id-1,Supermercado Extra',
+  '2026-07-21,"-22,00",id-2,UBER TRIP 001',
+  '2026-07-22,"5000,00",id-3,Salário',
 ].join('\n')
 
 async function cadastrarEOnboardar(page: Page, email: string) {
