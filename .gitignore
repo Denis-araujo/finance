@@ -19,6 +19,8 @@
 
 # next.js
 /.next/
+# build isolado do servidor de E2E — ver playwright.config.ts
+/.next-e2e/
 /out/
 
 # production
