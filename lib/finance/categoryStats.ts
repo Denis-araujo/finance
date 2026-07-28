@@ -53,7 +53,7 @@ function expensesByCategory(transactions: AggregableTransaction[]): Map<string, 
  * mentiria. `null` obriga a interface a decidir o que mostrar (o design
  * mostra "—").
  */
-function deltaPercent(current: number, previous: number): number | null {
+export function deltaPercent(current: number, previous: number): number | null {
   if (previous === 0) return null
   return Math.round(((current - previous) / previous) * 100)
 }

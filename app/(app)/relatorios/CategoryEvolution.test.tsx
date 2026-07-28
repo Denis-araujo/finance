@@ -39,6 +39,20 @@ describe('CategoryEvolution', () => {
     )
     expect(screen.getByText('—')).toBeInTheDocument()
   })
+
+  it('não colore a variação em verde quando o valor não mudou (delta zero)', () => {
+    render(
+      <CategoryEvolution
+        rows={[{ categoryId: 'cat-1', previous: 10_000, current: 10_000, deltaPct: 0 }]}
+        categoryNames={NAMES}
+        categoryColors={COLORS}
+        currency="BRL"
+      />,
+    )
+    const delta = screen.getByText('0%')
+    expect(delta.className).not.toContain('text-success')
+    expect(delta.className).not.toContain('text-danger')
+  })
 })
 
 describe('CategorySpending', () => {

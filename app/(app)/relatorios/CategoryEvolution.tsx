@@ -51,9 +51,11 @@ export function CategoryEvolution({
             className={`w-12.5 text-right text-[11.5px] font-semibold ${
               row.deltaPct === null
                 ? 'text-ink-faint'
-                : row.deltaPct > 0
-                  ? 'text-danger'
-                  : 'text-success'
+                : row.deltaPct === 0
+                  ? 'text-ink'
+                  : row.deltaPct > 0
+                    ? 'text-danger'
+                    : 'text-success'
             }`}
           >
             {row.deltaPct === null ? '—' : `${row.deltaPct > 0 ? '+' : ''}${row.deltaPct}%`}

@@ -17,10 +17,13 @@ function DeltaLabel({ deltaPct }: { deltaPct: number | null }) {
   }
 
   const increased = deltaPct > 0
+  // Zero é neutro: a categoria não mudou, então não é nem melhora (verde)
+  // nem piora (vermelho) — mesmo critério do PeriodSummary.
+  const colorClass = deltaPct === 0 ? 'text-ink' : increased ? 'text-danger' : 'text-success'
   // Template string, e não nós JSX adjacentes: "+", "25" e "%" separados
   // viram três text nodes, e uma busca por "+25%" no teste fica frágil.
   return (
-    <span className={`text-[11.5px] font-semibold ${increased ? 'text-danger' : 'text-success'}`}>
+    <span className={`text-[11.5px] font-semibold ${colorClass}`}>
       {`${increased ? '+' : ''}${deltaPct}%`}
     </span>
   )

@@ -12,7 +12,7 @@ import {
   monthLabel,
 } from '@/lib/finance/period'
 import { computeMonthlySeries, computeWeeklySeries, computeDailySeries } from '@/lib/finance/series'
-import { compareCategories, computeCategoryEvolution } from '@/lib/finance/categoryStats'
+import { compareCategories, computeCategoryEvolution, deltaPercent } from '@/lib/finance/categoryStats'
 import { topExpenses } from '@/lib/finance/topExpenses'
 import { computeTotals } from '@/lib/finance/transactions'
 import { ReportsView } from './ReportsView'
@@ -63,13 +63,7 @@ export default async function RelatoriosPage() {
         income: currentTotals.totalIn,
         expenses: currentTotals.totalOut,
         savings: currentTotals.net,
-        expensesDeltaPct:
-          previousTotals.totalOut === 0
-            ? null
-            : Math.round(
-                ((currentTotals.totalOut - previousTotals.totalOut) / previousTotals.totalOut) *
-                  100,
-              ),
+        expensesDeltaPct: deltaPercent(currentTotals.totalOut, previousTotals.totalOut),
       }}
       monthTitle={new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(currentMonth)}
       daysInMonth={daysInMonth(today)}

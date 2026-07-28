@@ -48,6 +48,22 @@ describe('CategoryBreakdown', () => {
     expect(screen.getByText('—')).toBeInTheDocument()
   })
 
+  it('não colore a variação em verde quando o valor não mudou (delta zero)', () => {
+    // Zero não é melhora: colorir de verde treinaria o usuário a ler "sem
+    // mudança" como "bom sinal".
+    render(
+      <CategoryBreakdown
+        rows={[row({ deltaPct: 0 })]}
+        categoryNames={NAMES}
+        categoryColors={COLORS}
+        currency="BRL"
+      />,
+    )
+    const delta = screen.getByText('0%')
+    expect(delta.className).not.toContain('text-success')
+    expect(delta.className).not.toContain('text-danger')
+  })
+
   it('mostra a tag de atenção quando a linha pede', () => {
     render(
       <CategoryBreakdown
