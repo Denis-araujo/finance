@@ -1655,8 +1655,8 @@ const prisma = new PrismaClient({
 describe('lib/db/reports (integração)', () => {
   let userA: string
   let userB: string
-  let contaA: string
-  let categoriaA: string
+  let accountA: string
+  let categoryA: string
 
   beforeAll(async () => {
     const a = await prisma.user.create({ data: { email: `rep-a-${Date.now()}@exemplo.com` } })
@@ -1664,7 +1664,7 @@ describe('lib/db/reports (integração)', () => {
     userA = a.id
     userB = b.id
 
-    const conta = await prisma.account.create({
+    const account = await prisma.account.create({
       data: {
         userId: userA,
         nome: 'Conta corrente',
@@ -1674,12 +1674,12 @@ describe('lib/db/reports (integração)', () => {
         saldoAtual: 150_000,
       },
     })
-    contaA = conta.id
+    accountA = account.id
 
-    const categoria = await prisma.category.create({
+    const category = await prisma.category.create({
       data: { userId: userA, nome: 'Alimentação', icone: '🍽️', cor: '#abc', tipo: 'DESPESA' },
     })
-    categoriaA = categoria.id
+    categoryA = category.id
   })
 
   afterAll(async () => {
@@ -1695,7 +1695,7 @@ describe('lib/db/reports (integração)', () => {
         valor: 1_000,
         descricao: 'Dentro',
         tipo: 'DESPESA',
-        accountId: contaA,
+        accountId: accountA,
       },
     })
     await prisma.transaction.create({
@@ -1705,19 +1705,19 @@ describe('lib/db/reports (integração)', () => {
         valor: 2_000,
         descricao: 'Fora',
         tipo: 'DESPESA',
-        accountId: contaA,
+        accountId: accountA,
       },
     })
 
-    const encontradas = await findTransactionsInRange(
+    const found = await findTransactionsInRange(
       userA,
       new Date('2026-08-01T00:00:00Z'),
       new Date('2026-08-31T23:59:59.999Z'),
     )
 
-    const descricoes = encontradas.map((t) => t.description)
-    expect(descricoes).toContain('Dentro')
-    expect(descricoes).not.toContain('Fora')
+    const descriptions = found.map((t) => t.description)
+    expect(descriptions).toContain('Dentro')
+    expect(descriptions).not.toContain('Fora')
   })
 
   it('não traz transação PENDENTE_REVISAO', async () => {
@@ -1729,26 +1729,26 @@ describe('lib/db/reports (integração)', () => {
         descricao: 'Aguardando revisão',
         tipo: 'DESPESA',
         status: 'PENDENTE_REVISAO',
-        accountId: contaA,
+        accountId: accountA,
       },
     })
 
-    const encontradas = await findTransactionsInRange(
+    const found = await findTransactionsInRange(
       userA,
       new Date('2026-10-01T00:00:00Z'),
       new Date('2026-10-31T23:59:59.999Z'),
     )
 
-    expect(encontradas.map((t) => t.description)).not.toContain('Aguardando revisão')
+    expect(found.map((t) => t.description)).not.toContain('Aguardando revisão')
   })
 
   it('não traz transação de outro usuário', async () => {
-    const encontradas = await findTransactionsInRange(
+    const found = await findTransactionsInRange(
       userB,
       new Date('2026-08-01T00:00:00Z'),
       new Date('2026-08-31T23:59:59.999Z'),
     )
-    expect(encontradas).toEqual([])
+    expect(found).toEqual([])
   })
 
   it('traduz os campos do schema para o domínio em inglês', async () => {
@@ -1759,35 +1759,35 @@ describe('lib/db/reports (integração)', () => {
         valor: 7_700,
         descricao: 'Padaria',
         tipo: 'DESPESA',
-        accountId: contaA,
-        categoryId: categoriaA,
+        accountId: accountA,
+        categoryId: categoryA,
       },
     })
 
-    const [transacao] = await findTransactionsInRange(
+    const [transaction] = await findTransactionsInRange(
       userA,
       new Date('2026-11-01T00:00:00Z'),
       new Date('2026-11-30T23:59:59.999Z'),
     )
 
-    expect(transacao.amount).toBe(7_700)
-    expect(transacao.kind).toBe('DESPESA')
-    expect(transacao.description).toBe('Padaria')
-    expect(transacao.categoryName).toBe('Alimentação')
-    expect(transacao.accountName).toBe('Conta corrente')
-    expect(transacao.date).toEqual(new Date('2026-11-04T00:00:00Z'))
+    expect(transaction.amount).toBe(7_700)
+    expect(transaction.kind).toBe('DESPESA')
+    expect(transaction.description).toBe('Padaria')
+    expect(transaction.categoryName).toBe('Alimentação')
+    expect(transaction.accountName).toBe('Conta corrente')
+    expect(transaction.date).toEqual(new Date('2026-11-04T00:00:00Z'))
   })
 
   it('traduz os saldos das contas', async () => {
-    const saldos = await findAccountBalances(userA)
+    const balances = await findAccountBalances(userA)
 
-    expect(saldos).toEqual([
+    expect(balances).toEqual([
       { name: 'Conta corrente', institution: 'Nubank', type: 'CORRENTE', balance: 150_000 },
     ])
   })
 
   it('não traz conta arquivada', async () => {
-    const arquivada = await prisma.account.create({
+    const archived = await prisma.account.create({
       data: {
         userId: userA,
         nome: 'Conta velha',
@@ -1798,10 +1798,10 @@ describe('lib/db/reports (integração)', () => {
       },
     })
 
-    const saldos = await findAccountBalances(userA)
-    expect(saldos.map((c) => c.name)).not.toContain('Conta velha')
+    const balances = await findAccountBalances(userA)
+    expect(balances.map((c) => c.name)).not.toContain('Conta velha')
 
-    await prisma.account.delete({ where: { id: arquivada.id } })
+    await prisma.account.delete({ where: { id: archived.id } })
   })
 
   it('não traz conta de outro usuário', async () => {
@@ -1858,34 +1858,34 @@ export async function findTransactionsInRange(
   from: Date,
   to: Date,
 ): Promise<ReportTransaction[]> {
-  const linhas = await prisma.transaction.findMany({
+  const rows = await prisma.transaction.findMany({
     where: { userId, status: 'CONFIRMADA', data: { gte: from, lte: to } },
     include: INCLUDE,
     orderBy: { data: 'desc' },
   })
 
-  return linhas.map((linha) => ({
-    id: linha.id,
-    date: linha.data,
-    amount: linha.valor,
-    kind: linha.tipo,
-    categoryId: linha.categoryId,
-    description: linha.descricao,
-    categoryName: linha.category?.nome ?? null,
-    categoryColor: linha.category?.cor ?? null,
+  return rows.map((row) => ({
+    id: row.id,
+    date: row.data,
+    amount: row.valor,
+    kind: row.tipo,
+    categoryId: row.categoryId,
+    description: row.descricao,
+    categoryName: row.category?.nome ?? null,
+    categoryColor: row.category?.cor ?? null,
     // Transação de cartão não tem conta; mostrar o nome do cartão é mais
     // útil que deixar em branco.
-    accountName: linha.account?.nome ?? linha.creditCard?.nome ?? null,
+    accountName: row.account?.nome ?? row.creditCard?.nome ?? null,
   }))
 }
 
 export async function findAccountBalances(userId: string): Promise<AccountBalance[]> {
-  const contas = await prisma.account.findMany({
+  const accounts = await prisma.account.findMany({
     where: { userId, arquivada: false },
     orderBy: { criadoEm: 'asc' },
   })
 
-  return contas.map(toAccountBalance)
+  return accounts.map(toAccountBalance)
 }
 
 /**
@@ -1893,12 +1893,12 @@ export async function findAccountBalances(userId: string): Promise<AccountBalanc
  * de domínio em inglês. Concentrar aqui é o que permite lib/finance/ ser
  * inteiramente inglês sem tocar no Prisma.
  */
-function toAccountBalance(conta: Account): AccountBalance {
+function toAccountBalance(account: Account): AccountBalance {
   return {
-    name: conta.nome,
-    institution: conta.instituicao,
-    type: conta.tipo,
-    balance: conta.saldoAtual,
+    name: account.nome,
+    institution: account.instituicao,
+    type: account.tipo,
+    balance: account.saldoAtual,
   }
 }
 ```
@@ -1979,8 +1979,8 @@ describe('AreaChart', () => {
 
   it('desenha a série de comparação tracejada quando recebida', () => {
     const { container } = renderChart({ comparisonValues: [50, 100, 150] })
-    const tracejada = container.querySelector('polyline[stroke-dasharray]')
-    expect(tracejada).toBeInTheDocument()
+    const dashed = container.querySelector('polyline[stroke-dasharray]')
+    expect(dashed).toBeInTheDocument()
   })
 
   it('não desenha comparação quando não recebe a série', () => {
@@ -1996,9 +1996,9 @@ describe('AreaChart', () => {
 
   it('mostra o tooltip ao passar o mouse quando é interativo', () => {
     const { container } = renderChart({ interactive: true })
-    const alvos = container.querySelectorAll('circle[data-hover-target]')
+    const targets = container.querySelectorAll('circle[data-hover-target]')
 
-    fireEvent.mouseEnter(alvos[1])
+    fireEvent.mouseEnter(targets[1])
 
     expect(screen.getByText('Dia 2')).toBeInTheDocument()
     expect(screen.getByText('R$ 300')).toBeInTheDocument()
@@ -2099,8 +2099,8 @@ export function AreaChart({
 
   // Série toda em zero não é "um gráfico rasteiro", é ausência de dado —
   // desenhar a linha na base sugeriria que houve movimento de valor zero.
-  const temDados = values.some((value) => value !== 0)
-  if (!temDados) {
+  const hasData = values.some((value) => value !== 0)
+  if (!hasData) {
     return (
       <div className="flex h-50 items-center justify-center text-[13px] text-ink-soft">
         Sem dados neste período
@@ -2111,13 +2111,13 @@ export function AreaChart({
   // As duas séries dividem o mesmo teto, senão a comparação não diria nada:
   // cada linha seria escalada pelo próprio máximo e as duas sairiam com o
   // mesmo desenho, independentemente dos valores.
-  const teto = Math.max(...values, ...(comparisonValues ?? []))
-  const pontos = linePoints(values, WIDTH, HEIGHT, teto)
-  const pontosComparacao = comparisonValues
-    ? linePoints(comparisonValues, WIDTH, HEIGHT, teto)
+  const ceiling = Math.max(...values, ...(comparisonValues ?? []))
+  const points = linePoints(values, WIDTH, HEIGHT, ceiling)
+  const comparisonPoints = comparisonValues
+    ? linePoints(comparisonValues, WIDTH, HEIGHT, ceiling)
     : null
 
-  const emHover = hoverIndex !== null ? pontos[hoverIndex] : null
+  const hovered = hoverIndex !== null ? points[hoverIndex] : null
 
   return (
     <div>
@@ -2133,9 +2133,9 @@ export function AreaChart({
         <line x1="0" y1={(HEIGHT / 3) * 2} x2={WIDTH} y2={(HEIGHT / 3) * 2} stroke="var(--color-line)" strokeDasharray="3 3" />
         <line x1="0" y1={HEIGHT} x2={WIDTH} y2={HEIGHT} stroke="var(--color-line)" />
 
-        {pontosComparacao && (
+        {comparisonPoints && (
           <polyline
-            points={pontosComparacao.map((p) => `${p.x},${p.y}`).join(' ')}
+            points={comparisonPoints.map((p) => `${p.x},${p.y}`).join(' ')}
             fill="none"
             stroke="var(--color-ink-faint)"
             strokeWidth="1.75"
@@ -2144,9 +2144,9 @@ export function AreaChart({
           />
         )}
 
-        <path d={areaPath(pontos, HEIGHT)} fill="url(#areaChartFill)" />
+        <path d={areaPath(points, HEIGHT)} fill="url(#areaChartFill)" />
         <polyline
-          points={pontos.map((p) => `${p.x},${p.y}`).join(' ')}
+          points={points.map((p) => `${p.x},${p.y}`).join(' ')}
           fill="none"
           stroke="var(--color-accent)"
           strokeWidth="2.5"
@@ -2155,12 +2155,12 @@ export function AreaChart({
         />
 
         {interactive &&
-          pontos.map((ponto, index) => (
+          points.map((point, index) => (
             <circle
               key={index}
               data-hover-target=""
-              cx={ponto.x}
-              cy={ponto.y}
+              cx={point.x}
+              cy={point.y}
               r="12"
               fill="transparent"
               className="cursor-pointer"
@@ -2169,15 +2169,15 @@ export function AreaChart({
             />
           ))}
 
-        {emHover && (
+        {hovered && (
           <>
-            <line x1={emHover.x} y1="0" x2={emHover.x} y2={HEIGHT} stroke="var(--color-line)" />
-            <circle cx={emHover.x} cy={emHover.y} r="4.5" fill="var(--color-accent)" stroke="var(--color-surface)" strokeWidth="2" />
+            <line x1={hovered.x} y1="0" x2={hovered.x} y2={HEIGHT} stroke="var(--color-line)" />
+            <circle cx={hovered.x} cy={hovered.y} r="4.5" fill="var(--color-accent)" stroke="var(--color-surface)" strokeWidth="2" />
           </>
         )}
       </svg>
 
-      {emHover && hoverIndex !== null && (
+      {hovered && hoverIndex !== null && (
         <div className="mt-2 flex justify-center gap-2 text-[12px]">
           <span className="text-ink-soft">{pointLabel(hoverIndex)}</span>
           <span className="font-semibold text-ink">{formatValue(values[hoverIndex])}</span>
@@ -2211,8 +2211,8 @@ interface BarChartProps {
  * (Dashboard, todo servidor) e por Receita x Despesa (Relatórios).
  */
 export function BarChart({ series, formatValue }: BarChartProps) {
-  const temDados = series.some((entry) => entry.income !== 0 || entry.expenses !== 0)
-  if (!temDados) {
+  const hasData = series.some((entry) => entry.income !== 0 || entry.expenses !== 0)
+  if (!hasData) {
     return (
       <div className="flex h-45 items-center justify-center text-[13px] text-ink-soft">
         Sem dados neste período
@@ -2220,36 +2220,36 @@ export function BarChart({ series, formatValue }: BarChartProps) {
     )
   }
 
-  const barras = barLayout(series, WIDTH, HEIGHT)
+  const bars = barLayout(series, WIDTH, HEIGHT)
 
   return (
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT + 24}`} width="100%" height={HEIGHT + 24} className="overflow-visible">
       <line x1="0" y1={HEIGHT} x2={WIDTH} y2={HEIGHT} stroke="var(--color-line)" />
 
-      {barras.map((grupo, index) => (
+      {bars.map((group, index) => (
         <g key={series[index].label}>
           <rect
-            x={grupo.income.x}
-            y={grupo.income.y}
-            width={grupo.income.width}
-            height={grupo.income.height}
+            x={group.income.x}
+            y={group.income.y}
+            width={group.income.width}
+            height={group.income.height}
             rx="4"
             fill="var(--color-success)"
           >
             <title>{`Receitas ${series[index].label}: ${formatValue(series[index].income)}`}</title>
           </rect>
           <rect
-            x={grupo.expenses.x}
-            y={grupo.expenses.y}
-            width={grupo.expenses.width}
-            height={grupo.expenses.height}
+            x={group.expenses.x}
+            y={group.expenses.y}
+            width={group.expenses.width}
+            height={group.expenses.height}
             rx="4"
             fill="var(--color-danger)"
           >
             <title>{`Despesas ${series[index].label}: ${formatValue(series[index].expenses)}`}</title>
           </rect>
           <text
-            x={grupo.income.x + grupo.income.width}
+            x={group.income.x + group.income.width}
             y={HEIGHT + 16}
             fontSize="11.5"
             textAnchor="middle"
@@ -2287,7 +2287,7 @@ git commit -m "feat: adiciona componentes de gráfico de área e de barras"
 **Interfaces:**
 - Consumes: `Card`, `CardTitle` de `@/components/ui/Card`; `formatMoney` de `@/lib/finance/money`
 - Produces:
-  - `<SummaryCard title={string} value={number} moeda={Currency} breakdown={{ label: string; amount: number }[]} />`
+  - `<SummaryCard title={string} value={number} currency={Currency} breakdown={{ label: string; amount: number }[]} />`
   - `<BudgetCard />` — sem props, sempre desabilitado
   - `<EchoPanel />` — sem props, sempre desabilitado
 
@@ -2304,7 +2304,7 @@ import { EchoPanel } from './EchoPanel'
 
 describe('SummaryCard', () => {
   it('mostra título e valor formatado', () => {
-    render(<SummaryCard title="Patrimônio total" value={150_000} moeda="BRL" breakdown={[]} />)
+    render(<SummaryCard title="Patrimônio total" value={150_000} currency="BRL" breakdown={[]} />)
 
     expect(screen.getByText('Patrimônio total')).toBeInTheDocument()
     expect(screen.getByText('R$ 1.500,00')).toBeInTheDocument()
@@ -2315,7 +2315,7 @@ describe('SummaryCard', () => {
       <SummaryCard
         title="Saldo disponível"
         value={140_000}
-        moeda="BRL"
+        currency="BRL"
         breakdown={[
           { label: 'Nubank', amount: 100_000 },
           { label: 'Itaú', amount: 40_000 },
@@ -2328,7 +2328,7 @@ describe('SummaryCard', () => {
   })
 
   it('convida a cadastrar conta quando está zerado e sem detalhamento', () => {
-    render(<SummaryCard title="Patrimônio total" value={0} moeda="BRL" breakdown={[]} />)
+    render(<SummaryCard title="Patrimônio total" value={0} currency="BRL" breakdown={[]} />)
     expect(screen.getByText('Cadastre uma conta para ver seu patrimônio')).toBeInTheDocument()
   })
 })
@@ -2371,7 +2371,7 @@ import { formatMoney, type Currency } from '@/lib/finance/money'
 interface SummaryCardProps {
   title: string
   value: number
-  moeda: Currency
+  currency: Currency
   breakdown: { label: string; amount: number }[]
 }
 
@@ -2380,13 +2380,13 @@ interface SummaryCardProps {
  * disponível" — porque o design os desenha com a mesma estrutura: rótulo,
  * número grande e um detalhamento em linha.
  */
-export function SummaryCard({ title, value, moeda, breakdown }: SummaryCardProps) {
+export function SummaryCard({ title, value, currency, breakdown }: SummaryCardProps) {
   return (
     <Card>
       <div className="text-[13.5px] font-medium text-ink-soft">{title}</div>
 
       <div className="mt-3 text-[clamp(26px,3.1vw,34px)] font-bold tracking-[-0.025em] text-ink-strong tabular-nums">
-        {formatMoney(value, moeda)}
+        {formatMoney(value, currency)}
       </div>
 
       {breakdown.length > 0 ? (
@@ -2394,7 +2394,7 @@ export function SummaryCard({ title, value, moeda, breakdown }: SummaryCardProps
           {breakdown.map((item) => (
             <div key={item.label} className="text-[12.5px] text-ink-soft">
               {item.label}{' '}
-              <span className="font-semibold text-ink">{formatMoney(item.amount, moeda)}</span>
+              <span className="font-semibold text-ink">{formatMoney(item.amount, currency)}</span>
             </div>
           ))}
         </div>
@@ -2501,9 +2501,9 @@ git commit -m "feat: adiciona cards de resumo e placeholders do Dashboard"
 **Interfaces:**
 - Consumes: `CategoryComparison` de `@/lib/finance/categoryStats`; `WeeklyPoint` de `@/lib/finance/series`; `ReportTransaction` de `@/lib/db/reports`; `BarChart` de `@/components/charts/BarChart`
 - Produces:
-  - `<CategoryBreakdown rows categoryNames categoryColors moeda />`
-  - `<CashFlow weeks moeda />`
-  - `<RecentTransactions transactions moeda />`
+  - `<CategoryBreakdown rows categoryNames categoryColors currency />`
+  - `<CashFlow weeks currency />`
+  - `<RecentTransactions transactions currency />`
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -2517,7 +2517,7 @@ import { CashFlow } from './CashFlow'
 import { RecentTransactions } from './RecentTransactions'
 import type { CategoryComparison } from '@/lib/finance/categoryStats'
 
-function linha(overrides: Partial<CategoryComparison> = {}): CategoryComparison {
+function row(overrides: Partial<CategoryComparison> = {}): CategoryComparison {
   return {
     categoryId: overrides.categoryId ?? 'cat-1',
     amount: overrides.amount ?? 10_000,
@@ -2529,18 +2529,18 @@ function linha(overrides: Partial<CategoryComparison> = {}): CategoryComparison 
   }
 }
 
-const NOMES = { 'cat-1': 'Alimentação' }
-const CORES = { 'cat-1': '#ff0000' }
+const NAMES = { 'cat-1': 'Alimentação' }
+const COLORS = { 'cat-1': '#ff0000' }
 
 describe('CategoryBreakdown', () => {
   it('mostra o estado vazio sem linhas', () => {
-    render(<CategoryBreakdown rows={[]} categoryNames={{}} categoryColors={{}} moeda="BRL" />)
+    render(<CategoryBreakdown rows={[]} categoryNames={{}} categoryColors={{}} currency="BRL" />)
     expect(screen.getByText('Nenhuma despesa neste mês')).toBeInTheDocument()
   })
 
   it('mostra nome, valor e variação da categoria', () => {
     render(
-      <CategoryBreakdown rows={[linha()]} categoryNames={NOMES} categoryColors={CORES} moeda="BRL" />,
+      <CategoryBreakdown rows={[row()]} categoryNames={NAMES} categoryColors={COLORS} currency="BRL" />,
     )
 
     expect(screen.getByText('Alimentação')).toBeInTheDocument()
@@ -2551,10 +2551,10 @@ describe('CategoryBreakdown', () => {
   it('mostra travessão quando não há mês anterior para comparar', () => {
     render(
       <CategoryBreakdown
-        rows={[linha({ deltaPct: null })]}
-        categoryNames={NOMES}
-        categoryColors={CORES}
-        moeda="BRL"
+        rows={[row({ deltaPct: null })]}
+        categoryNames={NAMES}
+        categoryColors={COLORS}
+        currency="BRL"
       />,
     )
     expect(screen.getByText('—')).toBeInTheDocument()
@@ -2563,10 +2563,10 @@ describe('CategoryBreakdown', () => {
   it('mostra a tag de atenção quando a linha pede', () => {
     render(
       <CategoryBreakdown
-        rows={[linha({ needsAttention: true })]}
-        categoryNames={NOMES}
-        categoryColors={CORES}
-        moeda="BRL"
+        rows={[row({ needsAttention: true })]}
+        categoryNames={NAMES}
+        categoryColors={COLORS}
+        currency="BRL"
       />,
     )
     expect(screen.getByText('atenção')).toBeInTheDocument()
@@ -2574,7 +2574,7 @@ describe('CategoryBreakdown', () => {
 
   it('não mostra a tag de atenção quando a linha não pede', () => {
     render(
-      <CategoryBreakdown rows={[linha()]} categoryNames={NOMES} categoryColors={CORES} moeda="BRL" />,
+      <CategoryBreakdown rows={[row()]} categoryNames={NAMES} categoryColors={COLORS} currency="BRL" />,
     )
     expect(screen.queryByText('atenção')).not.toBeInTheDocument()
   })
@@ -2582,13 +2582,13 @@ describe('CategoryBreakdown', () => {
 
 describe('CashFlow', () => {
   it('mostra o estado vazio quando não há movimento', () => {
-    render(<CashFlow weeks={[{ label: 'S1', income: 0, expenses: 0, net: 0 }]} moeda="BRL" />)
+    render(<CashFlow weeks={[{ label: 'S1', income: 0, expenses: 0, net: 0 }]} currency="BRL" />)
     expect(screen.getByText('Sem dados neste período')).toBeInTheDocument()
   })
 
   it('desenha as barras quando há movimento', () => {
     const { container } = render(
-      <CashFlow weeks={[{ label: 'S1', income: 10_000, expenses: 4_000, net: 6_000 }]} moeda="BRL" />,
+      <CashFlow weeks={[{ label: 'S1', income: 10_000, expenses: 4_000, net: 6_000 }]} currency="BRL" />,
     )
     expect(container.querySelectorAll('rect').length).toBeGreaterThan(0)
   })
@@ -2596,14 +2596,14 @@ describe('CashFlow', () => {
 
 describe('RecentTransactions', () => {
   it('convida a lançar quando a lista está vazia', () => {
-    render(<RecentTransactions transactions={[]} moeda="BRL" />)
+    render(<RecentTransactions transactions={[]} currency="BRL" />)
     expect(screen.getByText('Nenhuma transação ainda')).toBeInTheDocument()
   })
 
   it('lista as transações com descrição e valor', () => {
     render(
       <RecentTransactions
-        moeda="BRL"
+        currency="BRL"
         transactions={[
           {
             id: 't1',
@@ -2642,7 +2642,7 @@ interface CategoryBreakdownProps {
   rows: CategoryComparison[]
   categoryNames: Record<string, string>
   categoryColors: Record<string, string>
-  moeda: Currency
+  currency: Currency
 }
 
 function DeltaLabel({ deltaPct }: { deltaPct: number | null }) {
@@ -2652,12 +2652,12 @@ function DeltaLabel({ deltaPct }: { deltaPct: number | null }) {
     return <span className="text-[11.5px] font-semibold text-ink-faint">—</span>
   }
 
-  const subiu = deltaPct > 0
+  const increased = deltaPct > 0
   // Template string, e não nós JSX adjacentes: "+", "25" e "%" separados
   // viram três text nodes, e uma busca por "+25%" no teste fica frágil.
   return (
-    <span className={`text-[11.5px] font-semibold ${subiu ? 'text-danger' : 'text-success'}`}>
-      {`${subiu ? '+' : ''}${deltaPct}%`}
+    <span className={`text-[11.5px] font-semibold ${increased ? 'text-danger' : 'text-success'}`}>
+      {`${increased ? '+' : ''}${deltaPct}%`}
     </span>
   )
 }
@@ -2666,7 +2666,7 @@ export function CategoryBreakdown({
   rows,
   categoryNames,
   categoryColors,
-  moeda,
+  currency,
 }: CategoryBreakdownProps) {
   return (
     <Card>
@@ -2699,7 +2699,7 @@ export function CategoryBreakdown({
                 <DeltaLabel deltaPct={row.deltaPct} />
 
                 <span className="w-18.5 shrink-0 text-right text-[12.5px] font-semibold text-ink tabular-nums">
-                  {formatMoney(row.amount, moeda)}
+                  {formatMoney(row.amount, currency)}
                 </span>
               </div>
 
@@ -2736,7 +2736,7 @@ import { BarChart } from '@/components/charts/BarChart'
 import { formatMoney, type Currency } from '@/lib/finance/money'
 import type { WeeklyPoint } from '@/lib/finance/series'
 
-export function CashFlow({ weeks, moeda }: { weeks: WeeklyPoint[]; moeda: Currency }) {
+export function CashFlow({ weeks, currency }: { weeks: WeeklyPoint[]; currency: Currency }) {
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
@@ -2754,7 +2754,7 @@ export function CashFlow({ weeks, moeda }: { weeks: WeeklyPoint[]; moeda: Curren
       </div>
 
       <div className="mt-3.5">
-        <BarChart series={weeks} formatValue={(value) => formatMoney(value, moeda)} />
+        <BarChart series={weeks} formatValue={(value) => formatMoney(value, currency)} />
       </div>
     </Card>
   )
@@ -2771,10 +2771,10 @@ import type { ReportTransaction } from '@/lib/db/reports'
 
 export function RecentTransactions({
   transactions,
-  moeda,
+  currency,
 }: {
   transactions: ReportTransaction[]
-  moeda: Currency
+  currency: Currency
 }) {
   return (
     <Card>
@@ -2813,7 +2813,7 @@ export function RecentTransactions({
                   transaction.kind === 'RECEITA' ? 'text-success' : 'text-ink'
                 }`}
               >
-                {`${transaction.kind === 'RECEITA' ? '' : '-'}${formatMoney(transaction.amount, moeda)}`}
+                {`${transaction.kind === 'RECEITA' ? '' : '-'}${formatMoney(transaction.amount, currency)}`}
               </div>
             </div>
           ))}
@@ -2874,41 +2874,41 @@ import { RecentTransactions } from './RecentTransactions'
  * Component no caminho é o CabecalhoPagina, que já existia.
  */
 export default async function DashboardPage() {
-  const sessao = (await auth())!
-  const userId = sessao.user!.id!
+  const session = (await auth())!
+  const userId = session.user!.id!
 
-  const hoje = hojeLocal()
-  const mesAtual = startOfMonth(hoje)
-  const mesAnterior = previousMonth(hoje)
+  const today = hojeLocal()
+  const currentMonth = startOfMonth(today)
+  const previousMonthDate = previousMonth(today)
 
   // Uma consulta só cobre os dois meses; separar em duas iria ao banco duas
   // vezes para os mesmos dados.
-  const [transacoes, contas, categorias, perfil] = await Promise.all([
-    findTransactionsInRange(userId, mesAnterior, endOfMonth(hoje)),
+  const [transactions, accounts, categories, profile] = await Promise.all([
+    findTransactionsInRange(userId, previousMonthDate, endOfMonth(today)),
     findAccountBalances(userId),
     listCategories(userId),
     getProfile(userId),
   ])
 
-  const doMesAtual = transacoes.filter((t) => t.date >= mesAtual)
-  const doMesAnterior = transacoes.filter((t) => t.date < mesAtual)
+  const currentMonthTx = transactions.filter((t) => t.date >= currentMonth)
+  const previousMonthTx = transactions.filter((t) => t.date < currentMonth)
 
-  const patrimonio = computeNetWorth(contas)
-  const semanas = computeWeeklySeries(doMesAtual, mesAtual)
-  const porCategoria = compareCategories(doMesAtual, doMesAnterior)
+  const netWorth = computeNetWorth(accounts)
+  const weeklySeries = computeWeeklySeries(currentMonthTx, currentMonth)
+  const categoryComparison = compareCategories(currentMonthTx, previousMonthTx)
 
-  const nomesDeCategoria = Object.fromEntries(categorias.map((c) => [c.id, c.nome]))
-  const coresDeCategoria = Object.fromEntries(categorias.map((c) => [c.id, c.cor]))
+  const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.nome]))
+  const categoryColors = Object.fromEntries(categories.map((c) => [c.id, c.cor]))
 
-  const moeda = perfil!.moedaBase
+  const currency = profile!.moedaBase
 
   return (
     <div className="flex flex-col gap-7">
       <CabecalhoPagina
         titulo="Dashboard"
         subtitulo="Sua vida financeira em um lugar só"
-        nomeUsuario={perfil!.nome}
-        email={sessao.user!.email ?? ''}
+        nomeUsuario={profile!.nome}
+        email={session.user!.email ?? ''}
       />
 
       <section className="flex flex-col gap-3">
@@ -2916,18 +2916,18 @@ export default async function DashboardPage() {
         <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4.5">
           <SummaryCard
             title="Patrimônio total"
-            value={patrimonio.total}
-            moeda={moeda}
+            value={netWorth.total}
+            currency={currency}
             breakdown={[
-              { label: 'Investido', amount: patrimonio.invested },
-              { label: 'Reserva', amount: patrimonio.savings },
+              { label: 'Investido', amount: netWorth.invested },
+              { label: 'Reserva', amount: netWorth.savings },
             ]}
           />
           <SummaryCard
             title="Saldo disponível"
-            value={patrimonio.available}
-            moeda={moeda}
-            breakdown={patrimonio.byInstitution}
+            value={netWorth.available}
+            currency={currency}
+            breakdown={netWorth.byInstitution}
           />
         </div>
         <BudgetCard />
@@ -2936,17 +2936,17 @@ export default async function DashboardPage() {
       <section className="flex flex-col gap-3">
         <CardEyebrow>Análise do mês</CardEyebrow>
         <CategoryBreakdown
-          rows={porCategoria}
-          categoryNames={nomesDeCategoria}
-          categoryColors={coresDeCategoria}
-          moeda={moeda}
+          rows={categoryComparison}
+          categoryNames={categoryNames}
+          categoryColors={categoryColors}
+          currency={currency}
         />
-        <CashFlow weeks={semanas} moeda={moeda} />
+        <CashFlow weeks={weeklySeries} currency={currency} />
       </section>
 
       <section className="flex flex-col gap-3 pb-2.5">
         <CardEyebrow>Detalhes do mês</CardEyebrow>
-        <RecentTransactions transactions={doMesAtual.slice(0, 5)} moeda={moeda} />
+        <RecentTransactions transactions={currentMonthTx.slice(0, 5)} currency={currency} />
         <EchoPanel />
       </section>
     </div>
@@ -3018,7 +3018,7 @@ function renderView(props: Partial<ComponentProps<typeof ReportsView>> = {}) {
       <ReportsView
         nomeUsuario="Rafael"
         email="rafael@exemplo.com"
-        moeda="BRL"
+        currency="BRL"
         monthLabels={monthly(12).map((_, i) => `m${i + 1}`)}
         monthlySeries={monthly(12)}
         weeklySeries={[{ label: 'S1', income: 10_000, expenses: 4_000, net: 6_000 }]}
@@ -3076,12 +3076,12 @@ describe('ReportsView — chips de período', () => {
 
   it('o chip muda quantos meses o gráfico de tendência desenha', () => {
     const { container } = renderView()
-    const pontosCom6 = container.querySelector('polyline')!.getAttribute('points')!.split(' ').length
+    const pointsWith6 = container.querySelector('polyline')!.getAttribute('points')!.split(' ').length
 
     fireEvent.click(screen.getByRole('button', { name: '12 meses' }))
 
-    const pontosCom12 = container.querySelector('polyline')!.getAttribute('points')!.split(' ').length
-    expect(pontosCom12).toBeGreaterThan(pontosCom6)
+    const pointsWith12 = container.querySelector('polyline')!.getAttribute('points')!.split(' ').length
+    expect(pointsWith12).toBeGreaterThan(pointsWith6)
   })
 })
 
@@ -3119,20 +3119,20 @@ export interface PeriodSummaryData {
   expensesDeltaPct: number | null
 }
 
-export function PeriodSummary({ summary, moeda }: { summary: PeriodSummaryData; moeda: Currency }) {
+export function PeriodSummary({ summary, currency }: { summary: PeriodSummaryData; currency: Currency }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4.5">
-      <Indicador rotulo="Receita total" valor={formatMoney(summary.income, moeda)} />
-      <Indicador rotulo="Despesas totais" valor={formatMoney(summary.expenses, moeda)} />
-      <Indicador
-        rotulo="Economia do período"
-        valor={formatMoney(summary.savings, moeda)}
-        destaque={summary.savings >= 0 ? 'text-success' : 'text-danger'}
+      <Metric label="Receita total" value={formatMoney(summary.income, currency)} />
+      <Metric label="Despesas totais" value={formatMoney(summary.expenses, currency)} />
+      <Metric
+        label="Economia do período"
+        value={formatMoney(summary.savings, currency)}
+        highlight={summary.savings >= 0 ? 'text-success' : 'text-danger'}
       />
-      <Indicador
-        rotulo="Vs. período anterior"
-        valor={summary.expensesDeltaPct === null ? '—' : `${summary.expensesDeltaPct > 0 ? '+' : ''}${summary.expensesDeltaPct}%`}
-        destaque={
+      <Metric
+        label="Vs. período anterior"
+        value={summary.expensesDeltaPct === null ? '—' : `${summary.expensesDeltaPct > 0 ? '+' : ''}${summary.expensesDeltaPct}%`}
+        highlight={
           summary.expensesDeltaPct === null || summary.expensesDeltaPct === 0
             ? undefined
             : summary.expensesDeltaPct > 0
@@ -3144,22 +3144,22 @@ export function PeriodSummary({ summary, moeda }: { summary: PeriodSummaryData; 
   )
 }
 
-function Indicador({
-  rotulo,
-  valor,
-  destaque,
+function Metric({
+  label,
+  value,
+  highlight,
 }: {
-  rotulo: string
-  valor: string
-  destaque?: string
+  label: string
+  value: string
+  highlight?: string
 }) {
   return (
     <Card>
-      <div className="text-[12.5px] font-medium text-ink-soft">{rotulo}</div>
+      <div className="text-[12.5px] font-medium text-ink-soft">{label}</div>
       <div
-        className={`mt-2 text-[22px] font-bold tracking-[-0.01em] tabular-nums ${destaque ?? 'text-ink-strong'}`}
+        className={`mt-2 text-[22px] font-bold tracking-[-0.01em] tabular-nums ${highlight ?? 'text-ink-strong'}`}
       >
-        {valor}
+        {value}
       </div>
     </Card>
   )
@@ -3194,7 +3194,7 @@ const DEFAULT_RANGE = 6
 export interface ReportsViewProps {
   nomeUsuario: string
   email: string
-  moeda: Currency
+  currency: Currency
   monthLabels: string[]
   monthlySeries: MonthlyPoint[]
   weeklySeries: WeeklyPoint[]
@@ -3210,8 +3210,8 @@ export interface ReportsViewProps {
 }
 
 const CHIP_BASE = 'rounded-full px-3.5 py-1.5 text-[12.5px] cursor-pointer transition-colors'
-const CHIP_ATIVO = 'bg-accent-soft font-semibold text-accent'
-const CHIP_INATIVO = 'bg-field text-ink-soft hover:text-ink'
+const CHIP_ACTIVE = 'bg-accent-soft font-semibold text-accent'
+const CHIP_INACTIVE = 'bg-field text-ink-soft hover:text-ink'
 
 /**
  * Client Component porque a tela tem estado de interface: os chips de
@@ -3221,10 +3221,10 @@ const CHIP_INATIVO = 'bg-field text-ink-soft hover:text-ink'
  */
 export function ReportsView(props: ReportsViewProps) {
   const [range, setRange] = useState<number>(DEFAULT_RANGE)
-  const [comparando, setComparando] = useState(false)
+  const [comparing, setComparing] = useState(false)
 
-  const tendencia = props.monthlySeries.slice(-range)
-  const rotulosTendencia = props.monthLabels.slice(-range)
+  const trend = props.monthlySeries.slice(-range)
+  const trendLabels = props.monthLabels.slice(-range)
 
   return (
     <div className="flex flex-col gap-7">
@@ -3237,22 +3237,22 @@ export function ReportsView(props: ReportsViewProps) {
 
       <section className="flex flex-col gap-3">
         <CardEyebrow>Resumo do período</CardEyebrow>
-        <PeriodSummary summary={props.summary} moeda={props.moeda} />
+        <PeriodSummary summary={props.summary} currency={props.currency} />
       </section>
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardEyebrow>Comparação temporal</CardEyebrow>
           <div className="flex gap-1">
-            {RANGES.map((meses) => (
+            {RANGES.map((months) => (
               <button
-                key={meses}
+                key={months}
                 type="button"
-                aria-pressed={range === meses}
-                onClick={() => setRange(meses)}
-                className={`${CHIP_BASE} ${range === meses ? CHIP_ATIVO : CHIP_INATIVO}`}
+                aria-pressed={range === months}
+                onClick={() => setRange(months)}
+                className={`${CHIP_BASE} ${range === months ? CHIP_ACTIVE : CHIP_INACTIVE}`}
               >
-                {meses} meses
+                {months} meses
               </button>
             ))}
           </div>
@@ -3262,12 +3262,12 @@ export function ReportsView(props: ReportsViewProps) {
           <CardTitle>Total de despesas</CardTitle>
           <div className="mt-3.5">
             <AreaChart
-              values={tendencia.map((ponto) => ponto.expenses)}
-              formatValue={(valor) => formatMoney(valor, props.moeda)}
-              pointLabel={(indice) => rotulosTendencia[indice] ?? ''}
+              values={trend.map((point) => point.expenses)}
+              formatValue={(value) => formatMoney(value, props.currency)}
+              pointLabel={(index) => trendLabels[index] ?? ''}
               axisLabels={{
-                left: rotulosTendencia[0] ?? '',
-                right: rotulosTendencia[rotulosTendencia.length - 1] ?? '',
+                left: trendLabels[0] ?? '',
+                right: trendLabels[trendLabels.length - 1] ?? '',
               }}
               interactive
             />
@@ -3282,9 +3282,9 @@ export function ReportsView(props: ReportsViewProps) {
             <CardTitle>Gastos dia a dia — {props.monthTitle}</CardTitle>
             <button
               type="button"
-              aria-pressed={comparando}
-              onClick={() => setComparando((atual) => !atual)}
-              className={`${CHIP_BASE} ${comparando ? CHIP_ATIVO : CHIP_INATIVO}`}
+              aria-pressed={comparing}
+              onClick={() => setComparing((current) => !current)}
+              className={`${CHIP_BASE} ${comparing ? CHIP_ACTIVE : CHIP_INACTIVE}`}
             >
               Comparar com mês anterior
             </button>
@@ -3292,12 +3292,12 @@ export function ReportsView(props: ReportsViewProps) {
 
           <div className="mt-3.5">
             <AreaChart
-              values={props.dailySeries.current.map((ponto) => ponto.cumulative)}
+              values={props.dailySeries.current.map((point) => point.cumulative)}
               comparisonValues={
-                comparando ? props.dailySeries.previous.map((ponto) => ponto.cumulative) : undefined
+                comparing ? props.dailySeries.previous.map((point) => point.cumulative) : undefined
               }
-              formatValue={(valor) => formatMoney(valor, props.moeda)}
-              pointLabel={(indice) => `Dia ${indice + 1}`}
+              formatValue={(value) => formatMoney(value, props.currency)}
+              pointLabel={(index) => `Dia ${index + 1}`}
               axisLabels={{ left: 'Dia 1', right: `Dia ${props.daysInMonth}` }}
               interactive
             />
@@ -3332,61 +3332,61 @@ import { computeTotals } from '@/lib/finance/transactions'
 import { ReportsView } from './ReportsView'
 
 /** O chip mais largo é 12 meses; a janela carregada precisa cobri-lo. */
-const JANELA_EM_MESES = 12
+const WINDOW_MONTHS = 12
 
 export default async function RelatoriosPage() {
-  const sessao = (await auth())!
-  const userId = sessao.user!.id!
+  const session = (await auth())!
+  const userId = session.user!.id!
 
-  const hoje = hojeLocal()
-  const mesAtual = startOfMonth(hoje)
-  const mesAnterior = previousMonth(hoje)
-  const meses = lastNMonths(hoje, JANELA_EM_MESES)
+  const today = hojeLocal()
+  const currentMonth = startOfMonth(today)
+  const previousMonthDate = previousMonth(today)
+  const months = lastNMonths(today, WINDOW_MONTHS)
 
-  const [transacoes, categorias, perfil] = await Promise.all([
-    findTransactionsInRange(userId, meses[0], endOfMonth(hoje)),
+  const [transactions, categories, profile] = await Promise.all([
+    findTransactionsInRange(userId, months[0], endOfMonth(today)),
     listCategories(userId),
     getProfile(userId),
   ])
 
-  const doMesAtual = transacoes.filter((t) => t.date >= mesAtual)
-  const doMesAnterior = transacoes.filter((t) => t.date >= mesAnterior && t.date < mesAtual)
+  const currentMonthTx = transactions.filter((t) => t.date >= currentMonth)
+  const previousMonthTx = transactions.filter((t) => t.date >= previousMonthDate && t.date < currentMonth)
 
-  const totaisAtuais = computeTotals(
-    doMesAtual.map((t) => ({ valor: t.amount, tipo: t.kind })),
+  const currentTotals = computeTotals(
+    currentMonthTx.map((t) => ({ valor: t.amount, tipo: t.kind })),
   )
-  const totaisAnteriores = computeTotals(
-    doMesAnterior.map((t) => ({ valor: t.amount, tipo: t.kind })),
+  const previousTotals = computeTotals(
+    previousMonthTx.map((t) => ({ valor: t.amount, tipo: t.kind })),
   )
 
   return (
     <ReportsView
-      nomeUsuario={perfil!.nome}
-      email={sessao.user!.email ?? ''}
-      moeda={perfil!.moedaBase}
-      monthLabels={meses.map(monthLabel)}
-      monthlySeries={computeMonthlySeries(transacoes, meses)}
-      weeklySeries={computeWeeklySeries(doMesAtual, mesAtual)}
-      dailySeries={computeDailySeries(doMesAtual, doMesAnterior, daysInMonth(hoje))}
-      categoryComparison={compareCategories(doMesAtual, doMesAnterior)}
-      categoryEvolution={computeCategoryEvolution(doMesAtual, doMesAnterior)}
-      topExpenses={topExpenses(doMesAtual, 5)}
-      categoryNames={Object.fromEntries(categorias.map((c) => [c.id, c.nome]))}
-      categoryColors={Object.fromEntries(categorias.map((c) => [c.id, c.cor]))}
+      nomeUsuario={profile!.nome}
+      email={session.user!.email ?? ''}
+      currency={profile!.moedaBase}
+      monthLabels={months.map(monthLabel)}
+      monthlySeries={computeMonthlySeries(transactions, months)}
+      weeklySeries={computeWeeklySeries(currentMonthTx, currentMonth)}
+      dailySeries={computeDailySeries(currentMonthTx, previousMonthTx, daysInMonth(today))}
+      categoryComparison={compareCategories(currentMonthTx, previousMonthTx)}
+      categoryEvolution={computeCategoryEvolution(currentMonthTx, previousMonthTx)}
+      topExpenses={topExpenses(currentMonthTx, 5)}
+      categoryNames={Object.fromEntries(categories.map((c) => [c.id, c.nome]))}
+      categoryColors={Object.fromEntries(categories.map((c) => [c.id, c.cor]))}
       summary={{
-        income: totaisAtuais.totalIn,
-        expenses: totaisAtuais.totalOut,
-        savings: totaisAtuais.net,
+        income: currentTotals.totalIn,
+        expenses: currentTotals.totalOut,
+        savings: currentTotals.net,
         expensesDeltaPct:
-          totaisAnteriores.totalOut === 0
+          previousTotals.totalOut === 0
             ? null
             : Math.round(
-                ((totaisAtuais.totalOut - totaisAnteriores.totalOut) / totaisAnteriores.totalOut) *
+                ((currentTotals.totalOut - previousTotals.totalOut) / previousTotals.totalOut) *
                   100,
               ),
       }}
-      monthTitle={new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(mesAtual)}
-      daysInMonth={daysInMonth(hoje)}
+      monthTitle={new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(currentMonth)}
+      daysInMonth={daysInMonth(today)}
     />
   )
 }
@@ -3433,12 +3433,12 @@ import { CategoryEvolution } from './CategoryEvolution'
 import { CategorySpending } from './CategorySpending'
 import { TopExpenses } from './TopExpenses'
 
-const NOMES = { 'cat-1': 'Alimentação' }
-const CORES = { 'cat-1': '#f00' }
+const NAMES = { 'cat-1': 'Alimentação' }
+const COLORS = { 'cat-1': '#f00' }
 
 describe('CategoryEvolution', () => {
   it('mostra o estado vazio sem linhas', () => {
-    render(<CategoryEvolution rows={[]} categoryNames={{}} categoryColors={{}} moeda="BRL" />)
+    render(<CategoryEvolution rows={[]} categoryNames={{}} categoryColors={{}} currency="BRL" />)
     expect(screen.getByText('Sem dados neste período')).toBeInTheDocument()
   })
 
@@ -3446,9 +3446,9 @@ describe('CategoryEvolution', () => {
     render(
       <CategoryEvolution
         rows={[{ categoryId: 'cat-1', previous: 8_000, current: 10_000, deltaPct: 25 }]}
-        categoryNames={NOMES}
-        categoryColors={CORES}
-        moeda="BRL"
+        categoryNames={NAMES}
+        categoryColors={COLORS}
+        currency="BRL"
       />,
     )
 
@@ -3461,9 +3461,9 @@ describe('CategoryEvolution', () => {
     render(
       <CategoryEvolution
         rows={[{ categoryId: 'cat-1', previous: 0, current: 10_000, deltaPct: null }]}
-        categoryNames={NOMES}
-        categoryColors={CORES}
-        moeda="BRL"
+        categoryNames={NAMES}
+        categoryColors={COLORS}
+        currency="BRL"
       />,
     )
     expect(screen.getByText('—')).toBeInTheDocument()
@@ -3472,7 +3472,7 @@ describe('CategoryEvolution', () => {
 
 describe('CategorySpending', () => {
   it('mostra o estado vazio sem linhas', () => {
-    render(<CategorySpending rows={[]} categoryNames={{}} categoryColors={{}} moeda="BRL" />)
+    render(<CategorySpending rows={[]} categoryNames={{}} categoryColors={{}} currency="BRL" />)
     expect(screen.getByText('Nenhuma despesa neste mês')).toBeInTheDocument()
   })
 
@@ -3490,9 +3490,9 @@ describe('CategorySpending', () => {
             needsAttention: false,
           },
         ]}
-        categoryNames={NOMES}
-        categoryColors={CORES}
-        moeda="BRL"
+        categoryNames={NAMES}
+        categoryColors={COLORS}
+        currency="BRL"
       />,
     )
 
@@ -3503,14 +3503,14 @@ describe('CategorySpending', () => {
 
 describe('TopExpenses', () => {
   it('mostra o estado vazio sem transações', () => {
-    render(<TopExpenses transactions={[]} moeda="BRL" />)
+    render(<TopExpenses transactions={[]} currency="BRL" />)
     expect(screen.getByText('Nenhuma despesa neste mês')).toBeInTheDocument()
   })
 
   it('lista descrição e valor da despesa', () => {
     render(
       <TopExpenses
-        moeda="BRL"
+        currency="BRL"
         transactions={[
           {
             id: 't1',
@@ -3556,12 +3556,12 @@ export function CategorySpending({
   rows,
   categoryNames,
   categoryColors,
-  moeda,
+  currency,
 }: {
   rows: CategoryComparison[]
   categoryNames: Record<string, string>
   categoryColors: Record<string, string>
-  moeda: Currency
+  currency: Currency
 }) {
   if (rows.length === 0) {
     return (
@@ -3585,7 +3585,7 @@ export function CategorySpending({
                 {categoryNames[row.categoryId] ?? 'Sem categoria'}
               </span>
               <span className="text-[12.5px] font-semibold text-ink tabular-nums">
-                {formatMoney(row.amount, moeda)}
+                {formatMoney(row.amount, currency)}
               </span>
             </div>
             <div className="h-2 rounded-sm bg-field">
@@ -3616,12 +3616,12 @@ export function CategoryEvolution({
   rows,
   categoryNames,
   categoryColors,
-  moeda,
+  currency,
 }: {
   rows: CategoryEvolutionRow[]
   categoryNames: Record<string, string>
   categoryColors: Record<string, string>
-  moeda: Currency
+  currency: Currency
 }) {
   if (rows.length === 0) {
     return (
@@ -3652,10 +3652,10 @@ export function CategoryEvolution({
             </span>
           </div>
           <div className="w-20 text-right text-[12px] text-ink-soft tabular-nums">
-            {formatMoney(row.previous, moeda)}
+            {formatMoney(row.previous, currency)}
           </div>
           <div className="w-20 text-right text-[12.5px] font-semibold text-ink tabular-nums">
-            {formatMoney(row.current, moeda)}
+            {formatMoney(row.current, currency)}
           </div>
           <div
             className={`w-12.5 text-right text-[11.5px] font-semibold ${
@@ -3683,7 +3683,7 @@ import { BarChart } from '@/components/charts/BarChart'
 import { formatMoney, type Currency } from '@/lib/finance/money'
 import type { WeeklyPoint } from '@/lib/finance/series'
 
-export function IncomeVsExpense({ weeks, moeda }: { weeks: WeeklyPoint[]; moeda: Currency }) {
+export function IncomeVsExpense({ weeks, currency }: { weeks: WeeklyPoint[]; currency: Currency }) {
   return (
     <Card>
       <div className="mb-3.5 flex items-center gap-3.5 text-[12px] text-ink-soft">
@@ -3697,7 +3697,7 @@ export function IncomeVsExpense({ weeks, moeda }: { weeks: WeeklyPoint[]; moeda:
         </span>
       </div>
 
-      <BarChart series={weeks} formatValue={(valor) => formatMoney(valor, moeda)} />
+      <BarChart series={weeks} formatValue={(value) => formatMoney(value, currency)} />
     </Card>
   )
 }
@@ -3712,10 +3712,10 @@ import type { ReportTransaction } from '@/lib/db/reports'
 
 export function TopExpenses({
   transactions,
-  moeda,
+  currency,
 }: {
   transactions: ReportTransaction[]
-  moeda: Currency
+  currency: Currency
 }) {
   if (transactions.length === 0) {
     return (
@@ -3746,7 +3746,7 @@ export function TopExpenses({
             </div>
           </div>
           <div className="text-[13px] font-semibold text-ink tabular-nums">
-            {formatMoney(transaction.amount, moeda)}
+            {formatMoney(transaction.amount, currency)}
           </div>
         </div>
       ))}
@@ -3776,7 +3776,7 @@ E, logo antes do `</div>` que fecha o componente (depois da seção "Evolução 
             rows={props.categoryComparison}
             categoryNames={props.categoryNames}
             categoryColors={props.categoryColors}
-            moeda={props.moeda}
+            currency={props.currency}
           />
         </section>
 
@@ -3786,19 +3786,19 @@ E, logo antes do `</div>` que fecha o componente (depois da seção "Evolução 
             rows={props.categoryEvolution}
             categoryNames={props.categoryNames}
             categoryColors={props.categoryColors}
-            moeda={props.moeda}
+            currency={props.currency}
           />
         </section>
       </div>
 
       <section className="flex flex-col gap-3">
         <CardEyebrow>Receita x Despesa</CardEyebrow>
-        <IncomeVsExpense weeks={props.weeklySeries} moeda={props.moeda} />
+        <IncomeVsExpense weeks={props.weeklySeries} currency={props.currency} />
       </section>
 
       <section className="flex flex-col gap-3 pb-2.5">
         <CardEyebrow>Maiores gastos</CardEyebrow>
-        <TopExpenses transactions={props.topExpenses} moeda={props.moeda} />
+        <TopExpenses transactions={props.topExpenses} currency={props.currency} />
       </section>
 ```
 
@@ -3865,7 +3865,7 @@ Expected: FAIL — "Failed to resolve import './ExportCard'"
 ```tsx
 import { Card } from '@/components/ui/Card'
 
-const BOTAO =
+const BUTTON =
   'block rounded-control border border-line px-4 py-2.5 text-center text-[12.5px] font-semibold transition-colors'
 
 /**
@@ -3879,14 +3879,14 @@ export function ExportCard() {
       <div className="mb-2.5 text-[12px] text-ink-soft">Exporte os dados deste período</div>
 
       <div className="flex flex-col gap-2.5">
-        <a href="/api/relatorios/export" className={`${BOTAO} text-ink hover:bg-tab-idle`}>
+        <a href="/api/relatorios/export" className={`${BUTTON} text-ink hover:bg-tab-idle`}>
           Exportar CSV
         </a>
 
         <button
           type="button"
           disabled
-          className={`${BOTAO} cursor-not-allowed text-ink-faint opacity-60`}
+          className={`${BUTTON} cursor-not-allowed text-ink-faint opacity-60`}
         >
           Exportar PDF <span className="font-normal">(em breve)</span>
         </button>
@@ -3917,30 +3917,30 @@ const BOM = '\uFEFF'
  * O recorte é o mês corrente, o mesmo do resto da tela (decisão 3 da spec).
  */
 export async function GET() {
-  const sessao = await auth()
-  if (!sessao?.user?.id) {
+  const session = await auth()
+  if (!session?.user?.id) {
     return NextResponse.json({ ok: false, error: 'Sessão expirada.' }, { status: 401 })
   }
 
-  const hoje = hojeLocal()
-  const transacoes = await findTransactionsInRange(
-    sessao.user.id,
-    startOfMonth(hoje),
-    endOfMonth(hoje),
+  const today = hojeLocal()
+  const transactions = await findTransactionsInRange(
+    session.user.id,
+    startOfMonth(today),
+    endOfMonth(today),
   )
 
   const csv = serializeTransactionsCsv(
-    transacoes.map((transacao) => ({
-      date: transacao.date,
-      amount: transacao.amount,
-      kind: transacao.kind,
-      description: transacao.description,
-      categoryName: transacao.categoryName,
-      accountName: transacao.accountName,
+    transactions.map((transaction) => ({
+      date: transaction.date,
+      amount: transaction.amount,
+      kind: transaction.kind,
+      description: transaction.description,
+      categoryName: transaction.categoryName,
+      accountName: transaction.accountName,
     })),
   )
 
-  const nomeArquivo = `transacoes-${hoje.toISOString().slice(0, 7)}.csv`
+  const fileName = `transacoes-${today.toISOString().slice(0, 7)}.csv`
 
   // Mês sem transações devolve 200 com só o cabeçalho, não 204: o navegador
   // ainda baixa um arquivo válido, e o usuário entende que não há dados em
@@ -3954,7 +3954,7 @@ export async function GET() {
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${nomeArquivo}"`,
+      'Content-Disposition': `attachment; filename="${fileName}"`,
     },
   })
 }
@@ -3974,7 +3974,7 @@ E trocar a última seção ("Maiores gastos") por um grid de duas colunas que ac
       <div className="grid grid-cols-1 gap-4.5 pb-2.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3">
           <CardEyebrow>Maiores gastos</CardEyebrow>
-          <TopExpenses transactions={props.topExpenses} moeda={props.moeda} />
+          <TopExpenses transactions={props.topExpenses} currency={props.currency} />
         </section>
 
         <section className="flex min-w-0 flex-col gap-3">
@@ -4029,11 +4029,11 @@ const prisma = new PrismaClient({
   }),
 })
 
-function emailUnico() {
+function uniqueEmail() {
   return `teste-relatorios-${Date.now()}@exemplo.com`
 }
 
-async function cadastrarEOnboardar(page: Page, email: string) {
+async function signUpAndOnboard(page: Page, email: string) {
   await page.goto('/login')
   await page.getByRole('tab', { name: 'Criar conta' }).click()
   await page.getByPlaceholder('seu@email.com').fill(email)
@@ -4056,10 +4056,10 @@ async function cadastrarEOnboardar(page: Page, email: string) {
  * Semeia conta e transações no mês corrente. As datas são construídas a
  * partir de "hoje" para o teste não quebrar na virada do mês.
  */
-async function semearDados(email: string) {
+async function seedData(email: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { email } })
 
-  const conta = await prisma.account.create({
+  const account = await prisma.account.create({
     data: {
       userId: user.id,
       nome: 'Conta corrente',
@@ -4070,60 +4070,60 @@ async function semearDados(email: string) {
     },
   })
 
-  const categoria = await prisma.category.findFirstOrThrow({
+  const category = await prisma.category.findFirstOrThrow({
     where: { userId: user.id, nome: 'Alimentação' },
   })
 
-  const hoje = new Date()
-  const diaDoMes = (dia: number) =>
-    new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), dia))
+  const today = new Date()
+  const dayOfMonth = (day: number) =>
+    new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), day))
 
   await prisma.transaction.createMany({
     data: [
       {
         userId: user.id,
-        data: diaDoMes(2),
+        data: dayOfMonth(2),
         valor: 400_000,
         descricao: 'Salário',
         tipo: 'RECEITA',
-        accountId: conta.id,
+        accountId: account.id,
       },
       {
         userId: user.id,
-        data: diaDoMes(3),
+        data: dayOfMonth(3),
         valor: 25_000,
         descricao: 'Supermercado grande',
         tipo: 'DESPESA',
-        accountId: conta.id,
-        categoryId: categoria.id,
+        accountId: account.id,
+        categoryId: category.id,
       },
       {
         userId: user.id,
-        data: diaDoMes(5),
+        data: dayOfMonth(5),
         valor: 8_000,
         descricao: 'Padaria',
         tipo: 'DESPESA',
-        accountId: conta.id,
-        categoryId: categoria.id,
+        accountId: account.id,
+        categoryId: category.id,
       },
       // Não confirmada: não pode aparecer em nenhum número da tela.
       {
         userId: user.id,
-        data: diaDoMes(6),
+        data: dayOfMonth(6),
         valor: 900_000,
         descricao: 'Importada sem revisar',
         tipo: 'DESPESA',
         status: 'PENDENTE_REVISAO',
-        accountId: conta.id,
+        accountId: account.id,
       },
     ],
   })
 }
 
 test('dashboard mostra patrimônio, categorias e últimas transações', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
-  await semearDados(email)
+  const email = uniqueEmail()
+  await signUpAndOnboard(page, email)
+  await seedData(email)
 
   await page.goto('/dashboard')
 
@@ -4140,8 +4140,8 @@ test('dashboard mostra patrimônio, categorias e últimas transações', async (
 })
 
 test('dashboard mostra o card de orçamento desabilitado', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
+  const email = uniqueEmail()
+  await signUpAndOnboard(page, email)
 
   await page.goto('/dashboard')
 
@@ -4150,9 +4150,9 @@ test('dashboard mostra o card de orçamento desabilitado', async ({ page }) => {
 })
 
 test('relatórios troca o alcance do gráfico pelos chips', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
-  await semearDados(email)
+  const email = uniqueEmail()
+  await signUpAndOnboard(page, email)
+  await seedData(email)
 
   await page.goto('/relatorios')
 
@@ -4175,9 +4175,9 @@ test('relatórios troca o alcance do gráfico pelos chips', async ({ page }) => 
 })
 
 test('relatórios liga a comparação com o mês anterior', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
-  await semearDados(email)
+  const email = uniqueEmail()
+  await signUpAndOnboard(page, email)
+  await seedData(email)
 
   await page.goto('/relatorios')
 
@@ -4190,9 +4190,9 @@ test('relatórios liga a comparação com o mês anterior', async ({ page }) => 
 })
 
 test('exportar CSV baixa um arquivo com as transações do mês', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
-  await semearDados(email)
+  const email = uniqueEmail()
+  await signUpAndOnboard(page, email)
+  await seedData(email)
 
   await page.goto('/relatorios')
 
@@ -4204,11 +4204,11 @@ test('exportar CSV baixa um arquivo com as transações do mês', async ({ page 
   expect(download.suggestedFilename()).toMatch(/^transacoes-\d{4}-\d{2}\.csv$/)
 
   const stream = await download.createReadStream()
-  const conteudo = (await stream.toArray()).map((chunk) => chunk.toString()).join('')
+  const content = (await stream.toArray()).map((chunk) => chunk.toString()).join('')
 
-  expect(conteudo).toContain('Data,Valor,Descrição,Categoria,Conta')
-  expect(conteudo).toContain('Supermercado grande')
-  expect(conteudo).not.toContain('Importada sem revisar')
+  expect(content).toContain('Data,Valor,Descrição,Categoria,Conta')
+  expect(content).toContain('Supermercado grande')
+  expect(content).not.toContain('Importada sem revisar')
 })
 ```
 
