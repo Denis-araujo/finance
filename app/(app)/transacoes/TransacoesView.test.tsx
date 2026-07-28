@@ -13,7 +13,13 @@ vi.mock('./actions', () => ({
   criarTransacao: vi.fn().mockResolvedValue({ ok: true }),
   criarCategoria: vi.fn().mockResolvedValue({ ok: true }),
 }))
+vi.mock('./regrasActions', () => ({
+  criarRegra: vi.fn().mockResolvedValue({ ok: true }),
+  alternarRegraAtiva: vi.fn().mockResolvedValue({ ok: true }),
+  excluirRegra: vi.fn().mockResolvedValue({ ok: true }),
+}))
 vi.mock('@/app/(app)/actions', () => ({ sair: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
 /** CabecalhoPagina precisa do ThemeProvider (useTheme) e das props de usuário. */
 function renderView(props: Partial<ComponentProps<typeof TransacoesView>> = {}) {
@@ -26,6 +32,7 @@ function renderView(props: Partial<ComponentProps<typeof TransacoesView>> = {}) 
         moedaBase="BRL"
         nomeUsuario="Rafael"
         email="rafael@exemplo.com"
+        regras={[]}
         {...props}
       />
     </ThemeProvider>,

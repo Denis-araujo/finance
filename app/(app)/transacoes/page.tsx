@@ -3,17 +3,19 @@ import { getProfile } from '@/lib/db/profile'
 import { listTransactions } from '@/lib/db/transactions'
 import { listCategories } from '@/lib/db/categories'
 import { listAccounts } from '@/lib/db/accounts'
+import { listCategoryRules } from '@/lib/db/categoryRules'
 import { TransacoesView } from './TransacoesView'
 
 export default async function TransacoesPage() {
   const sessao = (await auth())!
   const userId = sessao.user!.id!
 
-  const [transacoes, categorias, contas, perfil] = await Promise.all([
+  const [transacoes, categorias, contas, perfil, regras] = await Promise.all([
     listTransactions(userId),
     listCategories(userId),
     listAccounts(userId),
     getProfile(userId),
+    listCategoryRules(userId),
   ])
 
   return (
@@ -24,6 +26,7 @@ export default async function TransacoesPage() {
       moedaBase={perfil!.moedaBase}
       nomeUsuario={perfil!.nome}
       email={sessao.user!.email ?? ''}
+      regras={regras}
     />
   )
 }
