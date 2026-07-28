@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { linePoints, areaPath } from '@/lib/finance/charts'
 
 const WIDTH = 640
@@ -26,6 +26,10 @@ export function AreaChart({
   interactive = false,
 }: AreaChartProps) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+  // /relatorios renderiza dois AreaChart na mesma página (tendência + dia a
+  // dia); um id fixo colidiria — dois elementos com o mesmo id é HTML
+  // inválido, mesmo passando despercebido quando os gradientes são iguais.
+  const gradientId = useId()
 
   // Série toda em zero não é "um gráfico rasteiro", é ausência de dado —
   // desenhar a linha na base sugeriria que houve movimento de valor zero.
@@ -57,7 +61,7 @@ export function AreaChart({
     <div>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" height={HEIGHT} className="overflow-visible">
         <defs>
-          <linearGradient id="areaChartFill" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.18" />
             <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
           </linearGradient>
@@ -78,7 +82,7 @@ export function AreaChart({
           />
         )}
 
-        <path d={areaPath(points, HEIGHT)} fill="url(#areaChartFill)" />
+        <path d={areaPath(points, HEIGHT)} fill={`url(#${gradientId})`} />
         <polyline
           points={points.map((p) => `${p.x},${p.y}`).join(' ')}
           fill="none"
