@@ -13,6 +13,7 @@ import { CategorySpending } from './CategorySpending'
 import { CategoryEvolution } from './CategoryEvolution'
 import { IncomeVsExpense } from './IncomeVsExpense'
 import { TopExpenses } from './TopExpenses'
+import { ExportCard } from './ExportCard'
 
 /** Alcances oferecidos pelos chips, em meses. */
 const RANGES = [3, 6, 12] as const
@@ -159,10 +160,17 @@ export function ReportsView(props: ReportsViewProps) {
         <IncomeVsExpense weeks={props.weeklySeries} currency={props.currency} />
       </section>
 
-      <section className="flex flex-col gap-3 pb-2.5">
-        <CardEyebrow>Maiores gastos</CardEyebrow>
-        <TopExpenses transactions={props.topExpenses} currency={props.currency} />
-      </section>
+      <div className="grid grid-cols-1 gap-4.5 pb-2.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="flex min-w-0 flex-col gap-3">
+          <CardEyebrow>Maiores gastos</CardEyebrow>
+          <TopExpenses transactions={props.topExpenses} currency={props.currency} />
+        </section>
+
+        <section className="flex min-w-0 flex-col gap-3">
+          <CardEyebrow>Exportação</CardEyebrow>
+          <ExportCard />
+        </section>
+      </div>
     </div>
   )
 }
