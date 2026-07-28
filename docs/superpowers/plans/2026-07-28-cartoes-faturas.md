@@ -212,7 +212,7 @@ export interface InvoiceCycle {
   dueOn: Date
 }
 
-const UM_DIA_MS = 86_400_000
+const ONE_DAY_MS = 86_400_000
 
 /**
  * Um dia dentro de um mês, limitado ao último dia real: dia 31 em fevereiro
@@ -242,7 +242,7 @@ export function currentInvoiceCycle(card: CreditCardInput, today: Date): Invoice
     closesOn.getUTCMonth() - 1,
     card.closingDay,
   )
-  const from = new Date(previousClosing.getTime() + UM_DIA_MS)
+  const from = new Date(previousClosing.getTime() + ONE_DAY_MS)
 
   // Vencimento menor que fechamento significa vencer no mês seguinte ao
   // fechamento — é o cartão que fecha dia 28 e vence dia 5.
@@ -257,7 +257,7 @@ export function currentInvoiceCycle(card: CreditCardInput, today: Date): Invoice
 }
 
 export function daysUntil(date: Date, today: Date): number {
-  return Math.round((date.getTime() - today.getTime()) / UM_DIA_MS)
+  return Math.round((date.getTime() - today.getTime()) / ONE_DAY_MS)
 }
 ```
 
@@ -299,7 +299,7 @@ import { describe, it, expect } from 'vitest'
 import { computeCardSummary, computeCardsOverview, type CardTransaction } from './creditCards'
 import type { CreditCardInput } from './invoice'
 
-const HOJE = new Date('2026-07-10T00:00:00Z')
+const TODAY = new Date('2026-07-10T00:00:00Z')
 
 function card(overrides: Partial<CreditCardInput> = {}): CreditCardInput {
   return {
@@ -322,91 +322,91 @@ function tx(overrides: Partial<CardTransaction> = {}): CardTransaction {
 
 describe('computeCardSummary', () => {
   it('devolve fatura zerada sem transações', () => {
-    const resumo = computeCardSummary(card(), [], HOJE)
+    const summary = computeCardSummary(card(), [], TODAY)
 
-    expect(resumo.invoiceTotal).toBe(0)
-    expect(resumo.usagePct).toBe(0)
-    expect(resumo.available).toBe(100_000)
-    expect(resumo.needsAttention).toBe(false)
+    expect(summary.invoiceTotal).toBe(0)
+    expect(summary.usagePct).toBe(0)
+    expect(summary.available).toBe(100_000)
+    expect(summary.needsAttention).toBe(false)
   })
 
   it('soma as despesas da janela', () => {
-    const resumo = computeCardSummary(card(), [tx({ amount: 30_000 }), tx({ amount: 5_000 })], HOJE)
-    expect(resumo.invoiceTotal).toBe(35_000)
+    const summary = computeCardSummary(card(), [tx({ amount: 30_000 }), tx({ amount: 5_000 })], TODAY)
+    expect(summary.invoiceTotal).toBe(35_000)
   })
 
   it('estorno (RECEITA) reduz a fatura', () => {
-    const resumo = computeCardSummary(
+    const summary = computeCardSummary(
       card(),
       [tx({ amount: 30_000 }), tx({ amount: 10_000, kind: 'RECEITA' })],
-      HOJE,
+      TODAY,
     )
-    expect(resumo.invoiceTotal).toBe(20_000)
+    expect(summary.invoiceTotal).toBe(20_000)
   })
 
   it('ignora TRANSFERENCIA', () => {
-    const resumo = computeCardSummary(card(), [tx({ amount: 50_000, kind: 'TRANSFERENCIA' })], HOJE)
-    expect(resumo.invoiceTotal).toBe(0)
+    const summary = computeCardSummary(card(), [tx({ amount: 50_000, kind: 'TRANSFERENCIA' })], TODAY)
+    expect(summary.invoiceTotal).toBe(0)
   })
 
   it('ignora transação de outro cartão', () => {
-    const resumo = computeCardSummary(card(), [tx({ creditCardId: 'card-2', amount: 90_000 })], HOJE)
-    expect(resumo.invoiceTotal).toBe(0)
+    const summary = computeCardSummary(card(), [tx({ creditCardId: 'card-2', amount: 90_000 })], TODAY)
+    expect(summary.invoiceTotal).toBe(0)
   })
 
   it('ignora transação anterior à janela', () => {
     // A janela começa em 21/jun; 15/jun ficou na fatura anterior.
-    const resumo = computeCardSummary(
+    const summary = computeCardSummary(
       card(),
       [tx({ date: new Date('2026-06-15T00:00:00Z'), amount: 90_000 })],
-      HOJE,
+      TODAY,
     )
-    expect(resumo.invoiceTotal).toBe(0)
+    expect(summary.invoiceTotal).toBe(0)
   })
 
   it('inclui transação exatamente no dia do fechamento', () => {
-    const resumo = computeCardSummary(
+    const summary = computeCardSummary(
       card(),
       [tx({ date: new Date('2026-07-20T00:00:00Z'), amount: 7_000 })],
-      HOJE,
+      TODAY,
     )
-    expect(resumo.invoiceTotal).toBe(7_000)
+    expect(summary.invoiceTotal).toBe(7_000)
   })
 
   it('calcula percentual de uso e disponível', () => {
-    const resumo = computeCardSummary(card({ limit: 100_000 }), [tx({ amount: 25_000 })], HOJE)
+    const summary = computeCardSummary(card({ limit: 100_000 }), [tx({ amount: 25_000 })], TODAY)
 
-    expect(resumo.usagePct).toBe(25)
-    expect(resumo.available).toBe(75_000)
+    expect(summary.usagePct).toBe(25)
+    expect(summary.available).toBe(75_000)
   })
 
   it('liga a atenção em exatamente 80% do limite', () => {
-    const resumo = computeCardSummary(card({ limit: 100_000 }), [tx({ amount: 80_000 })], HOJE)
-    expect(resumo.needsAttention).toBe(true)
+    const summary = computeCardSummary(card({ limit: 100_000 }), [tx({ amount: 80_000 })], TODAY)
+    expect(summary.needsAttention).toBe(true)
   })
 
   it('não liga a atenção em 79%', () => {
-    const resumo = computeCardSummary(card({ limit: 100_000 }), [tx({ amount: 79_000 })], HOJE)
-    expect(resumo.needsAttention).toBe(false)
+    const summary = computeCardSummary(card({ limit: 100_000 }), [tx({ amount: 79_000 })], TODAY)
+    expect(summary.needsAttention).toBe(false)
   })
 
   it('não divide por zero quando o limite é zero', () => {
-    const resumo = computeCardSummary(card({ limit: 0 }), [tx({ amount: 5_000 })], HOJE)
+    const summary = computeCardSummary(card({ limit: 0 }), [tx({ amount: 5_000 })], TODAY)
 
-    expect(resumo.usagePct).toBe(0)
-    expect(Number.isNaN(resumo.usagePct)).toBe(false)
+    expect(summary.usagePct).toBe(0)
+    expect(Number.isNaN(summary.usagePct)).toBe(false)
   })
 
   it('não devolve percentual negativo quando a fatura fica negativa', () => {
     // Estorno maior que os gastos: não se deve nada, então 0% usado.
-    const resumo = computeCardSummary(
+    const summary = computeCardSummary(
       card({ limit: 100_000 }),
       [tx({ amount: 5_000 }), tx({ amount: 20_000, kind: 'RECEITA' })],
-      HOJE,
+      TODAY,
     )
 
-    expect(resumo.invoiceTotal).toBe(-15_000)
-    expect(resumo.usagePct).toBe(0)
+    expect(summary.invoiceTotal).toBe(-15_000)
+    expect(summary.usagePct).toBe(0)
   })
 })
 
@@ -421,22 +421,22 @@ describe('computeCardsOverview', () => {
   })
 
   it('soma faturas e limite disponível de todos os cartões', () => {
-    const a = computeCardSummary(card({ id: 'a', limit: 100_000 }), [tx({ creditCardId: 'a', amount: 30_000 })], HOJE)
-    const b = computeCardSummary(card({ id: 'b', limit: 200_000 }), [tx({ creditCardId: 'b', amount: 50_000 })], HOJE)
+    const a = computeCardSummary(card({ id: 'a', limit: 100_000 }), [tx({ creditCardId: 'a', amount: 30_000 })], TODAY)
+    const b = computeCardSummary(card({ id: 'b', limit: 200_000 }), [tx({ creditCardId: 'b', amount: 50_000 })], TODAY)
 
-    const geral = computeCardsOverview([a, b], 0)
+    const overview = computeCardsOverview([a, b], 0)
 
-    expect(geral.totalInvoices).toBe(80_000)
-    expect(geral.totalAvailable).toBe(220_000)
+    expect(overview.totalInvoices).toBe(80_000)
+    expect(overview.totalAvailable).toBe(220_000)
   })
 
   it('escolhe o vencimento mais próximo', () => {
-    const cedo = computeCardSummary(card({ id: 'cedo', dueDay: 5, closingDay: 1 }), [], HOJE)
-    const tarde = computeCardSummary(card({ id: 'tarde', dueDay: 27, closingDay: 20 }), [], HOJE)
+    const early = computeCardSummary(card({ id: 'early', dueDay: 5, closingDay: 1 }), [], TODAY)
+    const late = computeCardSummary(card({ id: 'late', dueDay: 27, closingDay: 20 }), [], TODAY)
 
-    const geral = computeCardsOverview([tarde, cedo], 0)
+    const overview = computeCardsOverview([late, early], 0)
 
-    expect(geral.nextDue?.cardId).toBe('cedo')
+    expect(overview.nextDue?.cardId).toBe('early')
   })
 
   it('repassa o valor comprometido em parcelas', () => {
@@ -592,11 +592,11 @@ describe('upcomingInstallments', () => {
   })
 
   it('calcula a próxima parcela e o que falta', () => {
-    const [linha] = upcomingInstallments([item({ totalCount: 5, seenCount: 2, installmentAmount: 10_000 })])
+    const [row] = upcomingInstallments([item({ totalCount: 5, seenCount: 2, installmentAmount: 10_000 })])
 
-    expect(linha.nextNumber).toBe(3)
-    expect(linha.remainingCount).toBe(3)
-    expect(linha.remainingAmount).toBe(30_000)
+    expect(row.nextNumber).toBe(3)
+    expect(row.remainingCount).toBe(3)
+    expect(row.remainingAmount).toBe(30_000)
   })
 
   it('omite parcelamento já quitado', () => {
@@ -610,21 +610,21 @@ describe('upcomingInstallments', () => {
   })
 
   it('ordena do maior valor restante para o menor', () => {
-    const linhas = upcomingInstallments([
+    const rows = upcomingInstallments([
       item({ id: 'pequeno', totalCount: 2, seenCount: 1, installmentAmount: 1_000 }),
       item({ id: 'grande', totalCount: 12, seenCount: 1, installmentAmount: 5_000 }),
     ])
 
-    expect(linhas.map((l) => l.id)).toEqual(['grande', 'pequeno'])
+    expect(rows.map((r) => r.id)).toEqual(['grande', 'pequeno'])
   })
 
   it('preserva descrição e cartão', () => {
-    const [linha] = upcomingInstallments([
+    const [row] = upcomingInstallments([
       item({ description: 'Smiles Club', creditCardId: 'card-9' }),
     ])
 
-    expect(linha.description).toBe('Smiles Club')
-    expect(linha.creditCardId).toBe('card-9')
+    expect(row.description).toBe('Smiles Club')
+    expect(row.creditCardId).toBe('card-9')
   })
 })
 
@@ -737,7 +737,7 @@ git commit -m "feat: adiciona cálculo de parcelas restantes e valor comprometid
 - Consumes: nada
 - Produces:
   - `interface InstallmentLabel { cleanDescription: string; current: number; total: number }`
-  - `parseInstallmentLabel(descricao: string): InstallmentLabel | null`
+  - `parseInstallmentLabel(description: string): InstallmentLabel | null`
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -765,9 +765,9 @@ describe('parseInstallmentLabel', () => {
   })
 
   it('lê a primeira parcela', () => {
-    const resultado = parseInstallmentLabel('Drog Ultra Popular - Parcela 1/2')
-    expect(resultado?.current).toBe(1)
-    expect(resultado?.total).toBe(2)
+    const result = parseInstallmentLabel('Drog Ultra Popular - Parcela 1/2')
+    expect(result?.current).toBe(1)
+    expect(result?.total).toBe(2)
   })
 
   it('devolve null para descrição sem parcelamento', () => {
@@ -837,10 +837,10 @@ export interface InstallmentLabel {
  * o último — um hífen no nome da loja ("Casa-Grande Móveis") fica na
  * descrição em vez de cortá-la.
  */
-const PADRAO_PARCELA = /^(.*?)\s*-\s*parcela\s+(\d+)\s*\/\s*(\d+)$/i
+const INSTALLMENT_PATTERN = /^(.*?)\s*-\s*parcela\s+(\d+)\s*\/\s*(\d+)$/i
 
-export function parseInstallmentLabel(descricao: string): InstallmentLabel | null {
-  const match = PADRAO_PARCELA.exec(descricao.trim())
+export function parseInstallmentLabel(description: string): InstallmentLabel | null {
+  const match = INSTALLMENT_PATTERN.exec(description.trim())
   if (!match) return null
 
   const current = Number(match[2])
@@ -915,15 +915,15 @@ describe('lib/db/creditCards (integração)', () => {
     userA = a.id
     userB = b.id
 
-    const contaA = await prisma.account.create({
+    const accountARecord = await prisma.account.create({
       data: { userId: userA, nome: 'Conta corrente', tipo: 'CORRENTE', moeda: 'BRL', saldoAtual: 0 },
     })
-    accountA = contaA.id
+    accountA = accountARecord.id
 
-    const contaB = await prisma.account.create({
+    const accountBRecord = await prisma.account.create({
       data: { userId: userB, nome: 'Conta do outro', tipo: 'CORRENTE', moeda: 'BRL', saldoAtual: 0 },
     })
-    accountB = contaB.id
+    accountB = accountBRecord.id
   })
 
   afterAll(async () => {
@@ -932,7 +932,7 @@ describe('lib/db/creditCards (integração)', () => {
   })
 
   it('cria e devolve o cartão traduzido para o domínio em inglês', async () => {
-    const criado = await createCreditCard({
+    const created = await createCreditCard({
       userId: userA,
       accountId: accountA,
       name: 'Cartão Nubank',
@@ -941,21 +941,21 @@ describe('lib/db/creditCards (integração)', () => {
       closingDay: 20,
       dueDay: 27,
     })
-    expect(criado).toBe(true)
+    expect(created).toBe(true)
 
-    const cartoes = await listCreditCards(userA)
-    const cartao = cartoes.find((c) => c.name === 'Cartão Nubank')
+    const cards = await listCreditCards(userA)
+    const card = cards.find((c) => c.name === 'Cartão Nubank')
 
-    expect(cartao).toBeDefined()
-    expect(cartao!.brand).toBe('Mastercard')
-    expect(cartao!.limit).toBe(500_000)
-    expect(cartao!.closingDay).toBe(20)
-    expect(cartao!.dueDay).toBe(27)
-    expect(cartao!.accountName).toBe('Conta corrente')
+    expect(card).toBeDefined()
+    expect(card!.brand).toBe('Mastercard')
+    expect(card!.limit).toBe(500_000)
+    expect(card!.closingDay).toBe(20)
+    expect(card!.dueDay).toBe(27)
+    expect(card!.accountName).toBe('Conta corrente')
   })
 
   it('recusa criar cartão numa conta de outro usuário', async () => {
-    const criado = await createCreditCard({
+    const created = await createCreditCard({
       userId: userA,
       accountId: accountB,
       name: 'Cartão alheio',
@@ -965,7 +965,7 @@ describe('lib/db/creditCards (integração)', () => {
       dueDay: 20,
     })
 
-    expect(criado).toBe(false)
+    expect(created).toBe(false)
     expect((await listCreditCards(userA)).map((c) => c.name)).not.toContain('Cartão alheio')
   })
 
@@ -974,7 +974,7 @@ describe('lib/db/creditCards (integração)', () => {
   })
 
   it('não devolve cartão arquivado', async () => {
-    const arquivado = await prisma.creditCard.create({
+    const archived = await prisma.creditCard.create({
       data: {
         userId: userA,
         accountId: accountA,
@@ -988,7 +988,7 @@ describe('lib/db/creditCards (integração)', () => {
 
     expect((await listCreditCards(userA)).map((c) => c.name)).not.toContain('Cartão velho')
 
-    await prisma.creditCard.delete({ where: { id: arquivado.id } })
+    await prisma.creditCard.delete({ where: { id: archived.id } })
   })
 
   it('aceita cartão sem bandeira', async () => {
@@ -1002,8 +1002,8 @@ describe('lib/db/creditCards (integração)', () => {
       dueDay: 10,
     })
 
-    const cartao = (await listCreditCards(userA)).find((c) => c.name === 'Cartão sem bandeira')
-    expect(cartao!.brand).toBeNull()
+    const card = (await listCreditCards(userA)).find((c) => c.name === 'Cartão sem bandeira')
+    expect(card!.brand).toBeNull()
   })
 })
 ```
@@ -1152,20 +1152,20 @@ describe('lib/db/installments (integração)', () => {
     userA = a.id
     userB = b.id
 
-    const conta = await prisma.account.create({
+    const account = await prisma.account.create({
       data: { userId: userA, nome: 'Conta', tipo: 'CORRENTE', moeda: 'BRL', saldoAtual: 0 },
     })
-    const cartao = await prisma.creditCard.create({
+    const card = await prisma.creditCard.create({
       data: {
         userId: userA,
-        accountId: conta.id,
+        accountId: account.id,
         nome: 'Cartão',
         limite: 500_000,
         diaFechamento: 20,
         diaVencimento: 27,
       },
     })
-    cardA = cartao.id
+    cardA = card.id
   })
 
   afterAll(async () => {
@@ -1184,17 +1184,17 @@ describe('lib/db/installments (integração)', () => {
       transactionDate: new Date('2026-07-15T00:00:00Z'),
     })
 
-    const registro = await prisma.installment.findUniqueOrThrow({ where: { id } })
+    const record = await prisma.installment.findUniqueOrThrow({ where: { id } })
 
-    expect(registro.numeroParcelas).toBe(5)
+    expect(record.numeroParcelas).toBe(5)
     // valorTotal é estimado: parcela × total.
-    expect(registro.valorTotal).toBe(50_000)
+    expect(record.valorTotal).toBe(50_000)
     // Parcela 3 em julho significa que a primeira foi em maio.
-    expect(registro.primeiraData).toEqual(new Date('2026-05-15T00:00:00Z'))
+    expect(record.primeiraData).toEqual(new Date('2026-05-15T00:00:00Z'))
   })
 
   it('reaproveita o parcelamento existente em vez de criar outro', async () => {
-    const primeiro = await findOrCreateInstallment({
+    const first = await findOrCreateInstallment({
       userId: userA,
       creditCardId: cardA,
       description: 'Loja Repetida',
@@ -1204,7 +1204,7 @@ describe('lib/db/installments (integração)', () => {
       transactionDate: new Date('2026-07-10T00:00:00Z'),
     })
 
-    const segundo = await findOrCreateInstallment({
+    const second = await findOrCreateInstallment({
       userId: userA,
       creditCardId: cardA,
       description: 'Loja Repetida',
@@ -1214,12 +1214,12 @@ describe('lib/db/installments (integração)', () => {
       transactionDate: new Date('2026-08-10T00:00:00Z'),
     })
 
-    expect(segundo).toBe(primeiro)
+    expect(second).toBe(first)
 
-    const quantos = await prisma.installment.count({
+    const count = await prisma.installment.count({
       where: { userId: userA, descricao: 'Loja Repetida' },
     })
-    expect(quantos).toBe(1)
+    expect(count).toBe(1)
   })
 
   it('trata total de parcelas diferente como compra diferente', async () => {
@@ -1256,8 +1256,8 @@ describe('lib/db/installments (integração)', () => {
       transactionDate: new Date('2026-03-31T00:00:00Z'),
     })
 
-    const registro = await prisma.installment.findUniqueOrThrow({ where: { id } })
-    expect(registro.primeiraData).toEqual(new Date('2026-02-28T00:00:00Z'))
+    const record = await prisma.installment.findUniqueOrThrow({ where: { id } })
+    expect(record.primeiraData).toEqual(new Date('2026-02-28T00:00:00Z'))
   })
 
   it('conta só as transações CONFIRMADA como parcelas vistas', async () => {
@@ -1296,11 +1296,11 @@ describe('lib/db/installments (integração)', () => {
       },
     })
 
-    const linha = (await listInstallments(userA)).find((i) => i.description === 'Com Pendente')
+    const row = (await listInstallments(userA)).find((i) => i.description === 'Com Pendente')
 
-    expect(linha).toBeDefined()
-    expect(linha!.seenCount).toBe(1)
-    expect(linha!.installmentAmount).toBe(3_000)
+    expect(row).toBeDefined()
+    expect(row!.seenCount).toBe(1)
+    expect(row!.installmentAmount).toBe(3_000)
   })
 
   it('não lista parcelamento sem nenhuma transação confirmada', async () => {
@@ -1314,8 +1314,8 @@ describe('lib/db/installments (integração)', () => {
       transactionDate: new Date('2026-07-01T00:00:00Z'),
     })
 
-    const descricoes = (await listInstallments(userA)).map((i) => i.description)
-    expect(descricoes).not.toContain('Orfao Sem Transacao')
+    const descriptions = (await listInstallments(userA)).map((i) => i.description)
+    expect(descriptions).not.toContain('Orfao Sem Transacao')
   })
 
   it('não devolve parcelamento de outro usuário', async () => {
@@ -1484,7 +1484,7 @@ Adicionar a `lib/db/imports.test.ts`, dentro do `describe` existente:
 
 ```ts
   it('grava o installmentId quando a linha faz parte de um parcelamento', async () => {
-    const cartao = await prisma.creditCard.create({
+    const card = await prisma.creditCard.create({
       data: {
         userId: userA,
         accountId: contaA,
@@ -1494,10 +1494,10 @@ Adicionar a `lib/db/imports.test.ts`, dentro do `describe` existente:
         diaVencimento: 27,
       },
     })
-    const parcelamento = await prisma.installment.create({
+    const installment = await prisma.installment.create({
       data: {
         userId: userA,
-        creditCardId: cartao.id,
+        creditCardId: card.id,
         descricao: 'Compra parcelada',
         valorTotal: 30_000,
         numeroParcelas: 3,
@@ -1509,7 +1509,7 @@ Adicionar a `lib/db/imports.test.ts`, dentro do `describe` existente:
       userId: userA,
       nomeArquivo: 'fatura.csv',
       formato: 'csv',
-      destino: { creditCardId: cartao.id },
+      destino: { creditCardId: card.id },
       totalLinhas: 1,
       linhas: [
         {
@@ -1518,13 +1518,13 @@ Adicionar a `lib/db/imports.test.ts`, dentro do `describe` existente:
           descricao: 'Compra parcelada',
           tipo: 'DESPESA',
           categoryId: null,
-          installmentId: parcelamento.id,
+          installmentId: installment.id,
         },
       ],
     })
 
-    const registro = await getImportComLinhas(importId, userA)
-    expect(registro!.transactions[0].installmentId).toBe(parcelamento.id)
+    const record = await getImportComLinhas(importId, userA)
+    expect(record!.transactions[0].installmentId).toBe(installment.id)
   })
 ```
 
@@ -1557,29 +1557,29 @@ Depois, substituir o bloco que monta `linhas` (o `novas.map(...)` que hoje só r
     novas.map(async (linha) => {
       const categoryId = matchRuleDoTipo(linha.descricao, linha.tipo, regrasComTipo)
 
-      const parcela =
+      const installmentLabel =
         tipoImportacao === 'fatura' && destino.creditCardId
           ? parseInstallmentLabel(linha.descricao)
           : null
 
-      if (!parcela || !destino.creditCardId) {
+      if (!installmentLabel || !destino.creditCardId) {
         return { ...linha, categoryId }
       }
 
       const installmentId = await findOrCreateInstallment({
         userId,
         creditCardId: destino.creditCardId,
-        description: parcela.cleanDescription,
-        totalCount: parcela.total,
+        description: installmentLabel.cleanDescription,
+        totalCount: installmentLabel.total,
         installmentAmount: linha.valor,
-        currentNumber: parcela.current,
+        currentNumber: installmentLabel.current,
         transactionDate: linha.data,
       })
 
       // A descrição gravada perde o sufixo " - Parcela N/M": ele já está
       // representado pelo vínculo com o Installment, e repeti-lo em cada
       // transação polui a lista de Transações.
-      return { ...linha, descricao: parcela.cleanDescription, categoryId, installmentId }
+      return { ...linha, descricao: installmentLabel.cleanDescription, categoryId, installmentId }
     }),
   )
 ```
@@ -1622,7 +1622,7 @@ import { CardsSummary } from './CardsSummary'
 import { computeCardSummary } from '@/lib/finance/creditCards'
 import type { CreditCardRow } from '@/lib/db/creditCards'
 
-const HOJE = new Date('2026-07-10T00:00:00Z')
+const TODAY = new Date('2026-07-10T00:00:00Z')
 
 function cardRow(overrides: Partial<CreditCardRow> = {}): CreditCardRow {
   return {
@@ -1643,14 +1643,14 @@ function summaryFor(row: CreditCardRow, amount: number) {
     amount === 0
       ? []
       : [{ creditCardId: row.id, date: new Date('2026-07-05T00:00:00Z'), amount, kind: 'DESPESA' as const }],
-    HOJE,
+    TODAY,
   )
 }
 
 describe('CreditCardItem', () => {
   it('mostra nome do cartão, conta vinculada e valor da fatura', () => {
     const row = cardRow()
-    render(<CreditCardItem card={row} summary={summaryFor(row, 25_000)} currency="BRL" today={HOJE} />)
+    render(<CreditCardItem card={row} summary={summaryFor(row, 25_000)} currency="BRL" today={TODAY} />)
 
     expect(screen.getByText('Cartão Nubank')).toBeInTheDocument()
     expect(screen.getByText(/Conta corrente/)).toBeInTheDocument()
@@ -1659,7 +1659,7 @@ describe('CreditCardItem', () => {
 
   it('mostra o percentual de uso e o disponível', () => {
     const row = cardRow({ limit: 100_000 })
-    render(<CreditCardItem card={row} summary={summaryFor(row, 25_000)} currency="BRL" today={HOJE} />)
+    render(<CreditCardItem card={row} summary={summaryFor(row, 25_000)} currency="BRL" today={TODAY} />)
 
     expect(screen.getByText(/25% do limite/)).toBeInTheDocument()
     expect(screen.getByText(/R\$ 750,00/)).toBeInTheDocument()
@@ -1667,21 +1667,21 @@ describe('CreditCardItem', () => {
 
   it('mostra a tag de atenção quando o uso passa do limiar', () => {
     const row = cardRow({ limit: 100_000 })
-    render(<CreditCardItem card={row} summary={summaryFor(row, 85_000)} currency="BRL" today={HOJE} />)
+    render(<CreditCardItem card={row} summary={summaryFor(row, 85_000)} currency="BRL" today={TODAY} />)
 
     expect(screen.getByText('atenção')).toBeInTheDocument()
   })
 
   it('não mostra a tag de atenção com uso baixo', () => {
     const row = cardRow({ limit: 100_000 })
-    render(<CreditCardItem card={row} summary={summaryFor(row, 10_000)} currency="BRL" today={HOJE} />)
+    render(<CreditCardItem card={row} summary={summaryFor(row, 10_000)} currency="BRL" today={TODAY} />)
 
     expect(screen.queryByText('atenção')).not.toBeInTheDocument()
   })
 
   it('mostra em quantos dias vence', () => {
     const row = cardRow({ closingDay: 20, dueDay: 27 })
-    render(<CreditCardItem card={row} summary={summaryFor(row, 0)} currency="BRL" today={HOJE} />)
+    render(<CreditCardItem card={row} summary={summaryFor(row, 0)} currency="BRL" today={TODAY} />)
 
     // Hoje é 10/jul e vence 27/jul: faltam 17 dias.
     expect(screen.getByText(/17 dias/)).toBeInTheDocument()
@@ -1690,11 +1690,11 @@ describe('CreditCardItem', () => {
   it('não estoura a barra quando o uso passa de 100%', () => {
     const row = cardRow({ limit: 10_000 })
     const { container } = render(
-      <CreditCardItem card={row} summary={summaryFor(row, 30_000)} currency="BRL" today={HOJE} />,
+      <CreditCardItem card={row} summary={summaryFor(row, 30_000)} currency="BRL" today={TODAY} />,
     )
 
-    const barra = container.querySelector('[data-testid="barra-limite"]') as HTMLElement
-    expect(barra.style.width).toBe('100%')
+    const bar = container.querySelector('[data-testid="limit-bar"]') as HTMLElement
+    expect(bar.style.width).toBe('100%')
   })
 })
 
@@ -1710,7 +1710,7 @@ describe('CardsSummary', () => {
         }}
         nextDueCardName="Cartão Nubank"
         currency="BRL"
-        today={HOJE}
+        today={TODAY}
       />,
     )
 
@@ -1727,7 +1727,7 @@ describe('CardsSummary', () => {
         overview={{ totalInvoices: 0, totalAvailable: 0, totalCommitted: 0, nextDue: null }}
         nextDueCardName={null}
         currency="BRL"
-        today={HOJE}
+        today={TODAY}
       />,
     )
 
@@ -1765,7 +1765,7 @@ export function CardsSummary({
   currency: Currency
   today: Date
 }) {
-  const dias = overview.nextDue ? daysUntil(overview.nextDue.dueOn, today) : null
+  const daysLeft = overview.nextDue ? daysUntil(overview.nextDue.dueOn, today) : null
 
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4.5">
@@ -1777,10 +1777,10 @@ export function CardsSummary({
       />
       <Metric
         label="Próximo vencimento"
-        value={dias === null ? '—' : `em ${dias} dias`}
+        value={daysLeft === null ? '—' : `em ${daysLeft} dias`}
         caption={
           overview.nextDue && nextDueCardName
-            ? `${nextDueCardName} · vence ${formatarDia(overview.nextDue.dueOn)}`
+            ? `${nextDueCardName} · vence ${formatDay(overview.nextDue.dueOn)}`
             : undefined
         }
       />
@@ -1792,12 +1792,12 @@ export function CardsSummary({
   )
 }
 
-function formatarDia(data: Date): string {
+function formatDay(date: Date): string {
   return new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
     month: '2-digit',
     timeZone: 'UTC',
-  }).format(data)
+  }).format(date)
 }
 
 function Metric({
@@ -1848,8 +1848,8 @@ export function CreditCardItem({
   // A barra é limitada a 100% para não vazar do container, mas o texto ao
   // lado mostra o percentual real — estourar o limite é informação, não
   // algo a esconder.
-  const larguraBarra = Math.min(100, summary.usagePct)
-  const dias = daysUntil(summary.cycle.dueOn, today)
+  const barWidth = Math.min(100, summary.usagePct)
+  const daysLeft = daysUntil(summary.cycle.dueOn, today)
 
   return (
     <Card>
@@ -1863,7 +1863,7 @@ export function CreditCardItem({
           </div>
         </div>
         <span className="shrink-0 rounded-full bg-field px-2.25 py-0.5 text-[11px] font-semibold text-ink-soft">
-          vence em {dias} dias
+          vence em {daysLeft} dias
         </span>
       </div>
 
@@ -1873,9 +1873,9 @@ export function CreditCardItem({
 
       <div className="mt-3.5 h-2 rounded-sm bg-field">
         <div
-          data-testid="barra-limite"
+          data-testid="limit-bar"
           className="h-full rounded-sm bg-accent transition-[width]"
-          style={{ width: `${larguraBarra}%` }}
+          style={{ width: `${barWidth}%` }}
         />
       </div>
 
@@ -1892,18 +1892,18 @@ export function CreditCardItem({
       </div>
 
       <div className="mt-4 border-t border-line pt-3.5 text-[12px] text-ink-soft">
-        Fecha {formatarDia(summary.cycle.closesOn)}
+        Fecha {formatDay(summary.cycle.closesOn)}
       </div>
     </Card>
   )
 }
 
-function formatarDia(data: Date): string {
+function formatDay(date: Date): string {
   return new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
     month: '2-digit',
     timeZone: 'UTC',
-  }).format(data)
+  }).format(date)
 }
 ```
 
@@ -1944,7 +1944,7 @@ import { UpcomingInstallments } from './UpcomingInstallments'
 import { EchoInsightsPanel } from './EchoInsightsPanel'
 import type { UpcomingInstallment } from '@/lib/finance/installments'
 
-function linha(overrides: Partial<UpcomingInstallment> = {}): UpcomingInstallment {
+function row(overrides: Partial<UpcomingInstallment> = {}): UpcomingInstallment {
   return {
     id: overrides.id ?? 'inst-1',
     description: overrides.description ?? 'Shopee Webcontinental',
@@ -1957,7 +1957,7 @@ function linha(overrides: Partial<UpcomingInstallment> = {}): UpcomingInstallmen
   }
 }
 
-const NOMES = { 'card-1': 'Cartão Nubank' }
+const NAMES = { 'card-1': 'Cartão Nubank' }
 
 describe('UpcomingInstallments', () => {
   it('mostra o estado vazio sem parcelamentos', () => {
@@ -1966,7 +1966,7 @@ describe('UpcomingInstallments', () => {
   })
 
   it('mostra descrição, cartão, progresso e valor da parcela', () => {
-    render(<UpcomingInstallments items={[linha()]} cardNames={NOMES} currency="BRL" />)
+    render(<UpcomingInstallments items={[row()]} cardNames={NAMES} currency="BRL" />)
 
     expect(screen.getByText('Shopee Webcontinental')).toBeInTheDocument()
     expect(screen.getByText(/Cartão Nubank/)).toBeInTheDocument()
@@ -1975,12 +1975,12 @@ describe('UpcomingInstallments', () => {
   })
 
   it('mostra quanto ainda falta', () => {
-    render(<UpcomingInstallments items={[linha({ remainingAmount: 30_000 })]} cardNames={NOMES} currency="BRL" />)
+    render(<UpcomingInstallments items={[row({ remainingAmount: 30_000 })]} cardNames={NAMES} currency="BRL" />)
     expect(screen.getByText(/restam R\$ 300,00/)).toBeInTheDocument()
   })
 
   it('cai para um rótulo genérico quando o cartão não é conhecido', () => {
-    render(<UpcomingInstallments items={[linha({ creditCardId: 'sumiu' })]} cardNames={{}} currency="BRL" />)
+    render(<UpcomingInstallments items={[row({ creditCardId: 'sumiu' })]} cardNames={{}} currency="BRL" />)
     expect(screen.getByText(/Cartão/)).toBeInTheDocument()
   })
 })
@@ -2105,9 +2105,9 @@ git commit -m "feat: adiciona parcelas futuras e painel Echo desabilitado"
 **Interfaces:**
 - Consumes: `createCreditCard` de `@/lib/db/creditCards`; `parseMoney` de `@/lib/finance/money`; `ContaComCartoes` de `@/lib/db/accounts`
 - Produces:
-  - `type Resultado = { ok: true } | { ok: false; error: string }`
-  - `criarCartao(dados: DadosNovoCartao): Promise<Resultado>`
-  - `<NewCardModal aberto onFechar contas moeda />`
+  - `type ActionResult = { ok: true } | { ok: false; error: string }`
+  - `addCreditCard(data: NewCardData): Promise<ActionResult>`
+  - `<NewCardModal open onClose accounts currency />`
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -2119,12 +2119,12 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import type { ContaComCartoes } from '@/lib/db/accounts'
 import { NewCardModal } from './NewCardModal'
-import { criarCartao } from './actions'
+import { addCreditCard } from './actions'
 
-vi.mock('./actions', () => ({ criarCartao: vi.fn().mockResolvedValue({ ok: true }) }))
+vi.mock('./actions', () => ({ addCreditCard: vi.fn().mockResolvedValue({ ok: true }) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
-function conta(overrides: Partial<ContaComCartoes> = {}): ContaComCartoes {
+function account(overrides: Partial<ContaComCartoes> = {}): ContaComCartoes {
   return {
     id: 'acc-1',
     userId: 'u1',
@@ -2143,23 +2143,23 @@ function conta(overrides: Partial<ContaComCartoes> = {}): ContaComCartoes {
 function renderModal(props: Partial<ComponentProps<typeof NewCardModal>> = {}) {
   return render(
     <NewCardModal
-      aberto
-      onFechar={() => {}}
-      contas={[conta()]}
-      moeda="BRL"
+      open
+      onClose={() => {}}
+      accounts={[account()]}
+      currency="BRL"
       {...props}
     />,
   )
 }
 
 beforeEach(() => {
-  vi.mocked(criarCartao).mockClear()
-  vi.mocked(criarCartao).mockResolvedValue({ ok: true })
+  vi.mocked(addCreditCard).mockClear()
+  vi.mocked(addCreditCard).mockResolvedValue({ ok: true })
 })
 
 describe('NewCardModal', () => {
   it('não renderiza nada quando fechado', () => {
-    renderModal({ aberto: false })
+    renderModal({ open: false })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -2169,7 +2169,7 @@ describe('NewCardModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
 
     expect(await screen.findByText('Informe um nome para o cartão.')).toBeInTheDocument()
-    expect(criarCartao).not.toHaveBeenCalled()
+    expect(addCreditCard).not.toHaveBeenCalled()
   })
 
   it('exige um limite maior que zero', async () => {
@@ -2181,7 +2181,7 @@ describe('NewCardModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
 
     expect(await screen.findByText('Informe um limite maior que zero.')).toBeInTheDocument()
-    expect(criarCartao).not.toHaveBeenCalled()
+    expect(addCreditCard).not.toHaveBeenCalled()
   })
 
   it('envia os dados preenchidos', async () => {
@@ -2193,17 +2193,17 @@ describe('NewCardModal', () => {
     fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '5000,00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
 
-    await waitFor(() => expect(criarCartao).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(addCreditCard).toHaveBeenCalledTimes(1))
 
-    expect(vi.mocked(criarCartao).mock.calls[0][0]).toMatchObject({
-      nome: 'Meu cartão',
-      limite: '5000,00',
+    expect(vi.mocked(addCreditCard).mock.calls[0][0]).toMatchObject({
+      name: 'Meu cartão',
+      limit: '5000,00',
       accountId: 'acc-1',
     })
   })
 
   it('mostra o erro devolvido pela ação', async () => {
-    vi.mocked(criarCartao).mockResolvedValue({ ok: false, error: 'Conta não encontrada.' })
+    vi.mocked(addCreditCard).mockResolvedValue({ ok: false, error: 'Conta não encontrada.' })
     renderModal()
 
     fireEvent.change(screen.getByPlaceholderText('Ex: Cartão Nubank'), {
@@ -2233,50 +2233,49 @@ import { auth } from '@/lib/auth'
 import { createCreditCard } from '@/lib/db/creditCards'
 import { parseMoney } from '@/lib/finance/money'
 
-export type Resultado = { ok: true } | { ok: false; error: string }
+export type ActionResult = { ok: true } | { ok: false; error: string }
 
-const schemaNovoCartao = z.object({
-  nome: z.string().trim().min(1, { message: 'Informe um nome para o cartão.' }),
-  bandeira: z.string().trim(),
+const newCardSchema = z.object({
+  name: z.string().trim().min(1, { message: 'Informe um nome para o cartão.' }),
+  brand: z.string().trim(),
   accountId: z.string().min(1, { message: 'Escolha a conta vinculada.' }),
-  limite: z.string().min(1, { message: 'Informe um limite.' }),
-  diaFechamento: z.number().int().min(1).max(31),
-  diaVencimento: z.number().int().min(1).max(31),
-  moeda: z.enum(['BRL', 'USD', 'EUR', 'GBP']),
+  limit: z.string().min(1, { message: 'Informe um limite.' }),
+  closingDay: z.number().int().min(1).max(31),
+  dueDay: z.number().int().min(1).max(31),
+  currency: z.enum(['BRL', 'USD', 'EUR', 'GBP']),
 })
 
-export type DadosNovoCartao = z.infer<typeof schemaNovoCartao>
+export type NewCardData = z.infer<typeof newCardSchema>
 
-export async function criarCartao(dados: DadosNovoCartao): Promise<Resultado> {
-  const sessao = await auth()
-  if (!sessao?.user?.id) {
+export async function addCreditCard(data: NewCardData): Promise<ActionResult> {
+  const session = await auth()
+  if (!session?.user?.id) {
     return { ok: false, error: 'Sessão expirada.' }
   }
 
-  const parsed = schemaNovoCartao.safeParse(dados)
+  const parsed = newCardSchema.safeParse(data)
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message }
   }
-  const d = parsed.data
 
   // Valida no servidor, e não só no <input>: os dias chegam como número da
   // interface, mas uma chamada direta à ação poderia mandar 0 ou 99.
-  const limite = parseMoney(d.limite, d.moeda)
-  if (limite === null || limite <= 0) {
+  const limit = parseMoney(parsed.data.limit, parsed.data.currency)
+  if (limit === null || limit <= 0) {
     return { ok: false, error: 'Informe um limite maior que zero.' }
   }
 
-  const criado = await createCreditCard({
-    userId: sessao.user.id,
-    accountId: d.accountId,
-    name: d.nome,
-    brand: d.bandeira === '' ? null : d.bandeira,
-    limit: limite,
-    closingDay: d.diaFechamento,
-    dueDay: d.diaVencimento,
+  const created = await createCreditCard({
+    userId: session.user.id,
+    accountId: parsed.data.accountId,
+    name: parsed.data.name,
+    brand: parsed.data.brand === '' ? null : parsed.data.brand,
+    limit,
+    closingDay: parsed.data.closingDay,
+    dueDay: parsed.data.dueDay,
   })
 
-  if (!criado) {
+  if (!created) {
     return { ok: false, error: 'Conta não encontrada.' }
   }
 
@@ -2296,9 +2295,9 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { Currency } from '@/lib/finance/money'
 import type { ContaComCartoes } from '@/lib/db/accounts'
-import { criarCartao } from './actions'
+import { addCreditCard } from './actions'
 
-const DIAS = Array.from({ length: 31 }, (_, i) => i + 1)
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
 
 /**
  * O design tem o botão "+ Adicionar cartão" mas não desenha o formulário —
@@ -2306,80 +2305,80 @@ const DIAS = Array.from({ length: 31 }, (_, i) => i + 1)
  * transação, Categorias e regras) em vez de inventar padrão novo.
  */
 export function NewCardModal({
-  aberto,
-  onFechar,
-  contas,
-  moeda,
+  open,
+  onClose,
+  accounts,
+  currency,
 }: {
-  aberto: boolean
-  onFechar: () => void
-  contas: ContaComCartoes[]
-  moeda: Currency
+  open: boolean
+  onClose: () => void
+  accounts: ContaComCartoes[]
+  currency: Currency
 }) {
   const router = useRouter()
-  const [nome, setNome] = useState('')
-  const [bandeira, setBandeira] = useState('')
-  const [accountId, setAccountId] = useState(contas[0]?.id ?? '')
-  const [limite, setLimite] = useState('')
-  const [diaFechamento, setDiaFechamento] = useState(20)
-  const [diaVencimento, setDiaVencimento] = useState(27)
-  const [erro, setErro] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
+  const [name, setName] = useState('')
+  const [brand, setBrand] = useState('')
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? '')
+  const [limit, setLimit] = useState('')
+  const [closingDay, setClosingDay] = useState(20)
+  const [dueDay, setDueDay] = useState(27)
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  if (!aberto) return null
+  if (!open) return null
 
   async function onSubmit() {
-    setErro(null)
-    setEnviando(true)
+    setError(null)
+    setSubmitting(true)
     try {
-      const resultado = await criarCartao({
-        nome,
-        bandeira,
+      const result = await addCreditCard({
+        name,
+        brand,
         accountId,
-        limite,
-        diaFechamento,
-        diaVencimento,
-        moeda,
+        limit,
+        closingDay,
+        dueDay,
+        currency,
       })
 
-      if (!resultado.ok) {
-        setErro(resultado.error)
+      if (!result.ok) {
+        setError(result.error)
         return
       }
 
       router.refresh()
-      onFechar()
+      onClose()
     } catch {
-      setErro('Não foi possível adicionar agora. Tente novamente.')
+      setError('Não foi possível adicionar agora. Tente novamente.')
     } finally {
-      setEnviando(false)
+      setSubmitting(false)
     }
   }
 
   return (
     <div
       className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-5"
-      onClick={onFechar}
+      onClick={onClose}
     >
       <div
         role="dialog"
         aria-label="Adicionar cartão"
         className="flex w-full max-w-120 flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-card"
-        onClick={(evento) => evento.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
       >
         <div className="text-base font-semibold text-ink-strong">Adicionar cartão</div>
 
         <Input
           label="Nome"
           placeholder="Ex: Cartão Nubank"
-          value={nome}
-          onChange={(evento) => setNome(evento.target.value)}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
         />
         <Input
           label="Bandeira (opcional)"
           placeholder="Ex: Mastercard"
-          value={bandeira}
-          onChange={(evento) => setBandeira(evento.target.value)}
+          value={brand}
+          onChange={(event) => setBrand(event.target.value)}
         />
 
         <label className="flex flex-col gap-1.5">
@@ -2388,11 +2387,11 @@ export function NewCardModal({
             aria-label="Conta vinculada"
             className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
             value={accountId}
-            onChange={(evento) => setAccountId(evento.target.value)}
+            onChange={(event) => setAccountId(event.target.value)}
           >
-            {contas.map((conta) => (
-              <option key={conta.id} value={conta.id}>
-                {conta.nome}
+            {accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.nome}
               </option>
             ))}
           </select>
@@ -2401,8 +2400,8 @@ export function NewCardModal({
         <Input
           label="Limite"
           placeholder="0,00"
-          value={limite}
-          onChange={(evento) => setLimite(evento.target.value)}
+          value={limit}
+          onChange={(event) => setLimit(event.target.value)}
         />
 
         <div className="flex gap-3">
@@ -2411,12 +2410,12 @@ export function NewCardModal({
             <select
               aria-label="Dia de fechamento"
               className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
-              value={diaFechamento}
-              onChange={(evento) => setDiaFechamento(Number(evento.target.value))}
+              value={closingDay}
+              onChange={(event) => setClosingDay(Number(event.target.value))}
             >
-              {DIAS.map((dia) => (
-                <option key={dia} value={dia}>
-                  {dia}
+              {DAYS.map((day) => (
+                <option key={day} value={day}>
+                  {day}
                 </option>
               ))}
             </select>
@@ -2427,30 +2426,30 @@ export function NewCardModal({
             <select
               aria-label="Dia de vencimento"
               className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
-              value={diaVencimento}
-              onChange={(evento) => setDiaVencimento(Number(evento.target.value))}
+              value={dueDay}
+              onChange={(event) => setDueDay(Number(event.target.value))}
             >
-              {DIAS.map((dia) => (
-                <option key={dia} value={dia}>
-                  {dia}
+              {DAYS.map((day) => (
+                <option key={day} value={day}>
+                  {day}
                 </option>
               ))}
             </select>
           </label>
         </div>
 
-        {erro && (
+        {error && (
           <div role="alert" className="text-[12.5px] text-danger">
-            {erro}
+            {error}
           </div>
         )}
 
         <div className="mt-1 flex justify-end gap-2">
-          <Button variant="secondary" onClick={onFechar}>
+          <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button onClick={onSubmit} disabled={enviando}>
-            {enviando ? 'Adicionando…' : 'Adicionar'}
+          <Button onClick={onSubmit} disabled={submitting}>
+            {submitting ? 'Adicionando…' : 'Adicionar'}
           </Button>
         </div>
       </div>
@@ -2539,7 +2538,7 @@ export function CardsView({
   nextDueCardName,
   installments,
   cardNames,
-  contas,
+  accounts,
 }: {
   nomeUsuario: string
   email: string
@@ -2551,9 +2550,9 @@ export function CardsView({
   nextDueCardName: string | null
   installments: UpcomingInstallment[]
   cardNames: Record<string, string>
-  contas: ContaComCartoes[]
+  accounts: ContaComCartoes[]
 }) {
-  const [modalAberto, setModalAberto] = useState(false)
+  const [newCardModalOpen, setNewCardModalOpen] = useState(false)
 
   return (
     <div className="flex flex-col gap-7">
@@ -2563,7 +2562,7 @@ export function CardsView({
         nomeUsuario={nomeUsuario}
         email={email}
         acoes={
-          <Button variant="secondary" onClick={() => setModalAberto(true)}>
+          <Button variant="secondary" onClick={() => setNewCardModalOpen(true)}>
             + Adicionar cartão
           </Button>
         }
@@ -2589,7 +2588,7 @@ export function CardsView({
                 Adicione um cartão para acompanhar fatura, limite e parcelas.
               </div>
               <div className="mt-4 flex justify-center">
-                <Button onClick={() => setModalAberto(true)}>Adicionar cartão</Button>
+                <Button onClick={() => setNewCardModalOpen(true)}>Adicionar cartão</Button>
               </div>
             </div>
           </Card>
@@ -2617,10 +2616,10 @@ export function CardsView({
       </section>
 
       <NewCardModal
-        aberto={modalAberto}
-        onFechar={() => setModalAberto(false)}
-        contas={contas}
-        moeda={currency}
+        open={newCardModalOpen}
+        onClose={() => setNewCardModalOpen(false)}
+        accounts={accounts}
+        currency={currency}
       />
     </div>
   )
@@ -2664,11 +2663,11 @@ export default async function CartoesPage() {
     ),
   )
   const earliest = cycles.reduce<Date | null>(
-    (menor, cycle) => (menor === null || cycle.from < menor ? cycle.from : menor),
+    (min, cycle) => (min === null || cycle.from < min ? cycle.from : min),
     null,
   )
   const latest = cycles.reduce<Date | null>(
-    (maior, cycle) => (maior === null || cycle.closesOn > maior ? cycle.closesOn : maior),
+    (max, cycle) => (max === null || cycle.closesOn > max ? cycle.closesOn : max),
     null,
   )
 
@@ -2712,7 +2711,7 @@ export default async function CartoesPage() {
       nextDueCardName={overview.nextDue ? (cardNames[overview.nextDue.cardId] ?? null) : null}
       installments={upcomingInstallments(installmentRows)}
       cardNames={cardNames}
-      contas={accounts}
+      accounts={accounts}
     />
   )
 }
@@ -2838,14 +2837,14 @@ test('importar fatura com parcelas mostra a compra em Parcelas futuras', async (
   await expect(page.getByText('Cartão Nubank')).toBeVisible()
 
   // A data usa o mês corrente para a linha cair na fatura aberta.
-  const hoje = new Date()
-  const dia = (n: number) =>
-    new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), n)).toISOString().slice(0, 10)
+  const today = new Date()
+  const day = (n: number) =>
+    new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), n)).toISOString().slice(0, 10)
 
   const csv = [
     'date,title,amount',
-    `${dia(3)},Shopee Webcontinental - Parcela 2/5,"100,00"`,
-    `${dia(4)},Mercadinho Sao Luiz,"35,00"`,
+    `${day(3)},Shopee Webcontinental - Parcela 2/5,"100,00"`,
+    `${day(4)},Mercadinho Sao Luiz,"35,00"`,
   ].join('\n')
 
   await page.goto('/importacoes')
