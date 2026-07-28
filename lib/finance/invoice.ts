@@ -22,7 +22,7 @@ export interface InvoiceCycle {
   dueOn: Date
 }
 
-const UM_DIA_MS = 86_400_000
+const ONE_DAY_MS = 86_400_000
 
 /**
  * Um dia dentro de um mês, limitado ao último dia real: dia 31 em fevereiro
@@ -52,7 +52,7 @@ export function currentInvoiceCycle(card: CreditCardInput, today: Date): Invoice
     closesOn.getUTCMonth() - 1,
     card.closingDay,
   )
-  const from = new Date(previousClosing.getTime() + UM_DIA_MS)
+  const from = new Date(previousClosing.getTime() + ONE_DAY_MS)
 
   // Vencimento menor que fechamento significa vencer no mês seguinte ao
   // fechamento — é o cartão que fecha dia 28 e vence dia 5.
@@ -67,5 +67,5 @@ export function currentInvoiceCycle(card: CreditCardInput, today: Date): Invoice
 }
 
 export function daysUntil(date: Date, today: Date): number {
-  return Math.round((date.getTime() - today.getTime()) / UM_DIA_MS)
+  return Math.round((date.getTime() - today.getTime()) / ONE_DAY_MS)
 }
