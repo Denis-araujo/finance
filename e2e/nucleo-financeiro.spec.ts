@@ -36,7 +36,11 @@ async function cadastrarEOnboardar(page: Page, email: string) {
   await expect(page).toHaveURL('/dashboard')
 }
 
-async function semearContaECategoria(email: string) {
+// Não cria categoria: o onboarding já gera as categorias padrão (inclui
+// "Alimentação") ao ser concluído em cadastrarEOnboardar. Criar outra aqui
+// duplicaria o nome e quebraria os seletores de UI, que esperam um único
+// botão/opção por categoria.
+async function semearConta(email: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { email } })
 
   const conta = await prisma.account.create({
@@ -49,23 +53,14 @@ async function semearContaECategoria(email: string) {
       saldoAtual: 100_000,
     },
   })
-  const alimentacao = await prisma.category.create({
-    data: {
-      userId: user.id,
-      nome: 'Alimentação',
-      icone: '🍽️',
-      cor: 'oklch(58% 0.16 25)',
-      tipo: 'DESPESA',
-    },
-  })
 
-  return { userId: user.id, contaId: conta.id, categoriaId: alimentacao.id }
+  return { userId: user.id, contaId: conta.id }
 }
 
 test('cria uma transação, ela aparece na lista e o filtro de busca funciona', async ({ page }) => {
   const email = emailUnico()
   await cadastrarEOnboardar(page, email)
-  await semearContaECategoria(email)
+  await semearConta(email)
 
   await page.getByRole('link', { name: 'Transações' }).click()
   await expect(page).toHaveURL('/transacoes')
@@ -94,7 +89,7 @@ test('cria uma transação, ela aparece na lista e o filtro de busca funciona', 
 test('recategoriza uma transação existente pelo dropdown da linha', async ({ page }) => {
   const email = emailUnico()
   await cadastrarEOnboardar(page, email)
-  const { userId, contaId } = await semearContaECategoria(email)
+  const { userId, contaId } = await semearConta(email)
 
   const transporte = await prisma.category.create({
     data: {
