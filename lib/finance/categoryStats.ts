@@ -23,17 +23,26 @@ export interface CategoryEvolutionRow {
  */
 const ATTENTION_GROWTH = 1.3
 
+/**
+ * `Transaction.categoryId` é opcional no schema (categoria pode ser
+ * removida, deixando a transação órfã com `categoryId: null`). Sem esta
+ * chave, essas transações desapareciam silenciosamente das visões por
+ * categoria enquanto continuavam somadas em `computeTotals` — o total de
+ * despesas e a soma das barras por categoria deixavam de bater. Os
+ * componentes que consomem estas listas já têm o fallback
+ * `categoryNames[row.categoryId] ?? 'Sem categoria'`, que nunca casa com
+ * este valor porque nenhuma categoria real usa esta chave.
+ */
+export const UNCATEGORIZED = '__uncategorized__'
+
 function expensesByCategory(transactions: AggregableTransaction[]): Map<string, number> {
   const totals = new Map<string, number>()
 
   for (const transaction of transactions) {
     if (transaction.kind !== 'DESPESA') continue
-    if (transaction.categoryId === null) continue
 
-    totals.set(
-      transaction.categoryId,
-      (totals.get(transaction.categoryId) ?? 0) + transaction.amount,
-    )
+    const key = transaction.categoryId ?? UNCATEGORIZED
+    totals.set(key, (totals.get(key) ?? 0) + transaction.amount)
   }
 
   return totals

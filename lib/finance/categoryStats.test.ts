@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compareCategories, computeCategoryEvolution } from './categoryStats'
+import { compareCategories, computeCategoryEvolution, UNCATEGORIZED } from './categoryStats'
 import type { AggregableTransaction } from './series'
 
 function tx(overrides: Partial<AggregableTransaction> = {}): AggregableTransaction {
@@ -31,18 +31,33 @@ describe('compareCategories', () => {
     expect(rows[1].amount).toBe(4_000)
   })
 
-  it('ignora receitas e transações sem categoria', () => {
+  it('ignora receitas', () => {
     const rows = compareCategories(
-      [
-        tx({ kind: 'RECEITA', amount: 90_000 }),
-        tx({ categoryId: null, amount: 90_000 }),
-        tx({ categoryId: 'cat-a', amount: 1_000 }),
-      ],
+      [tx({ kind: 'RECEITA', amount: 90_000 }), tx({ categoryId: 'cat-a', amount: 1_000 })],
       [],
     )
 
     expect(rows).toHaveLength(1)
     expect(rows[0].amount).toBe(1_000)
+  })
+
+  it('agrupa despesas sem categoria sob a chave UNCATEGORIZED, em vez de descartá-las', () => {
+    // Categoria deletada deixa a transação órfã (categoryId: null, schema
+    // com onDelete: SetNull). Descartar essas transações aqui faria o total
+    // de despesas (computeTotals, sem este filtro) parar de bater com a
+    // soma das barras por categoria.
+    const rows = compareCategories(
+      [tx({ categoryId: null, amount: 90_000 }), tx({ categoryId: 'cat-a', amount: 1_000 })],
+      [],
+    )
+
+    expect(rows).toHaveLength(2)
+    const uncategorized = rows.find((row) => row.categoryId === UNCATEGORIZED)
+    expect(uncategorized?.amount).toBe(90_000)
+
+    // A reconciliação: a soma de todas as linhas cobre o total de despesas.
+    const total = rows.reduce((sum, row) => sum + row.amount, 0)
+    expect(total).toBe(91_000)
   })
 
   it('não lista categoria que só existiu no mês anterior', () => {
@@ -139,5 +154,19 @@ describe('computeCategoryEvolution', () => {
 
   it('devolve lista vazia sem transações', () => {
     expect(computeCategoryEvolution([], [])).toEqual([])
+  })
+
+  it('agrupa despesas sem categoria sob a chave UNCATEGORIZED, em vez de descartá-las', () => {
+    const rows = computeCategoryEvolution(
+      [tx({ categoryId: null, amount: 90_000 }), tx({ categoryId: 'cat-a', amount: 1_000 })],
+      [],
+    )
+
+    expect(rows).toHaveLength(2)
+    const uncategorized = rows.find((row) => row.categoryId === UNCATEGORIZED)
+    expect(uncategorized?.current).toBe(90_000)
+
+    const total = rows.reduce((sum, row) => sum + row.current, 0)
+    expect(total).toBe(91_000)
   })
 })
