@@ -1,5 +1,102 @@
-import { EmConstrucao } from '@/components/layout/EmConstrucao'
+import { auth } from '@/lib/auth'
+import { getProfile } from '@/lib/db/profile'
+import { listCategories } from '@/lib/db/categories'
+import { findTransactionsInRange, findAccountBalances } from '@/lib/db/reports'
+import { hojeLocal } from '@/lib/utils/hojeLocal'
+import { startOfMonth, endOfMonth, previousMonth } from '@/lib/finance/period'
+import { computeNetWorth } from '@/lib/finance/netWorth'
+import { computeWeeklySeries } from '@/lib/finance/series'
+import { compareCategories } from '@/lib/finance/categoryStats'
+import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
+import { CardEyebrow } from '@/components/ui/Card'
+import { SummaryCard } from './SummaryCard'
+import { BudgetCard } from './BudgetCard'
+import { EchoPanel } from './EchoPanel'
+import { CategoryBreakdown } from './CategoryBreakdown'
+import { CashFlow } from './CashFlow'
+import { RecentTransactions } from './RecentTransactions'
 
-export default function DashboardPage() {
-  return <EmConstrucao titulo="Dashboard" />
+/**
+ * Server Component do início ao fim: o Dashboard não tem interação que mude
+ * dados, e a geometria dos gráficos é calculada aqui. O único Client
+ * Component no caminho é o CabecalhoPagina, que já existia.
+ */
+export default async function DashboardPage() {
+  const session = (await auth())!
+  const userId = session.user!.id!
+
+  const today = hojeLocal()
+  const currentMonth = startOfMonth(today)
+  const previousMonthDate = previousMonth(today)
+
+  // Uma consulta só cobre os dois meses; separar em duas iria ao banco duas
+  // vezes para os mesmos dados.
+  const [transactions, accounts, categories, profile] = await Promise.all([
+    findTransactionsInRange(userId, previousMonthDate, endOfMonth(today)),
+    findAccountBalances(userId),
+    listCategories(userId),
+    getProfile(userId),
+  ])
+
+  const currentMonthTx = transactions.filter((t) => t.date >= currentMonth)
+  const previousMonthTx = transactions.filter((t) => t.date < currentMonth)
+
+  const netWorth = computeNetWorth(accounts)
+  const weeklySeries = computeWeeklySeries(currentMonthTx, currentMonth)
+  const categoryComparison = compareCategories(currentMonthTx, previousMonthTx)
+
+  const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.nome]))
+  const categoryColors = Object.fromEntries(categories.map((c) => [c.id, c.cor]))
+
+  const currency = profile!.moedaBase
+
+  return (
+    <div className="flex flex-col gap-7">
+      <CabecalhoPagina
+        titulo="Dashboard"
+        subtitulo="Sua vida financeira em um lugar só"
+        nomeUsuario={profile!.nome}
+        email={session.user!.email ?? ''}
+      />
+
+      <section className="flex flex-col gap-3">
+        <CardEyebrow>Visão geral</CardEyebrow>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4.5">
+          <SummaryCard
+            title="Patrimônio total"
+            value={netWorth.total}
+            currency={currency}
+            breakdown={[
+              { label: 'Investido', amount: netWorth.invested },
+              { label: 'Reserva', amount: netWorth.savings },
+            ]}
+          />
+          <SummaryCard
+            title="Saldo disponível"
+            value={netWorth.available}
+            currency={currency}
+            breakdown={netWorth.byInstitution}
+          />
+        </div>
+        <BudgetCard />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <CardEyebrow>Análise do mês</CardEyebrow>
+        <CategoryBreakdown
+          rows={categoryComparison}
+          categoryNames={categoryNames}
+          categoryColors={categoryColors}
+          currency={currency}
+        />
+        <CashFlow weeks={weeklySeries} currency={currency} />
+      </section>
+
+      <section className="flex flex-col gap-3 pb-2.5">
+        <CardEyebrow>Detalhes do mês</CardEyebrow>
+        <RecentTransactions transactions={currentMonthTx.slice(0, 5)} currency={currency} />
+        <EchoPanel />
+      </section>
+    </div>
+  )
 }
