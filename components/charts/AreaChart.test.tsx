@@ -47,6 +47,42 @@ describe('AreaChart', () => {
     expect(container.querySelector('polyline[stroke-dasharray]')).not.toBeInTheDocument()
   })
 
+  it('usa escala compartilhada entre série principal e de comparação', () => {
+    // Arranjo: série principal com valor 100, série de comparação com máximo 200
+    // Esperado: o ponto da série principal (100) deve estar em y ≈ 100 (metade do gráfico)
+    // se usar a escala compartilhada (teto = 200). Se usasse escala própria
+    // (máximo = 100), estaria em y ≈ 0 (topo).
+    const { container } = renderChart({ values: [100], comparisonValues: [50, 200] })
+
+    const polylines = container.querySelectorAll('polyline')
+    expect(polylines.length).toBe(2) // Linha principal + linha de comparação
+
+    // Extrair coordenadas da série principal (primeira polyline, sem stroke-dasharray)
+    const mainPolyline = container.querySelector('polyline:not([stroke-dasharray])')
+    expect(mainPolyline).toBeDefined()
+
+    const pointsStr = mainPolyline?.getAttribute('points')
+    expect(pointsStr).toBeDefined()
+
+    const points = pointsStr!.split(' ').map((p) => {
+      const [x, y] = p.split(',')
+      return { x: parseFloat(x), y: parseFloat(y) }
+    })
+
+    expect(points).toHaveLength(1)
+    const mainSeriesY = points[0].y
+
+    // Com escala compartilhada (teto = 200):
+    // y = HEIGHT - (valor / teto) * HEIGHT = 200 - (100 / 200) * 200 = 100
+    // Tolerância pequena para variações de cálculo
+    expect(mainSeriesY).toBeGreaterThan(80)
+    expect(mainSeriesY).toBeLessThan(120)
+
+    // Se estivesse usando escala própria (máximo = 100), y seria próximo de 0
+    // Esta asserção garantiria que NÃO está usando escala própria
+    expect(mainSeriesY).not.toBeLessThan(50)
+  })
+
   it('mostra os rótulos do eixo', () => {
     renderChart()
     expect(screen.getByText('01/07')).toBeInTheDocument()
