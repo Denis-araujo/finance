@@ -9,17 +9,15 @@ import type { MonthlyPoint, WeeklyPoint, DailyPoint } from '@/lib/finance/series
 import type { CategoryComparison, CategoryEvolutionRow } from '@/lib/finance/categoryStats'
 import type { ReportTransaction } from '@/lib/db/reports'
 import { PeriodSummary, type PeriodSummaryData } from './PeriodSummary'
+import { CategorySpending } from './CategorySpending'
+import { CategoryEvolution } from './CategoryEvolution'
+import { IncomeVsExpense } from './IncomeVsExpense'
+import { TopExpenses } from './TopExpenses'
 
 /** Alcances oferecidos pelos chips, em meses. */
 const RANGES = [3, 6, 12] as const
 const DEFAULT_RANGE = 6
 
-/**
- * `weeklySeries`, `categoryComparison`, `categoryEvolution` e `topExpenses`
- * chegam já nesta task mas só passam a ser renderizados na Task 13 — o
- * `page.tsx` monta o pacote inteiro de uma vez para não precisar mudar duas
- * vezes.
- */
 export interface ReportsViewProps {
   nomeUsuario: string
   email: string
@@ -132,6 +130,38 @@ export function ReportsView(props: ReportsViewProps) {
             />
           </div>
         </Card>
+      </section>
+
+      <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-2">
+        <section className="flex min-w-0 flex-col gap-3">
+          <CardEyebrow>Gastos por categoria</CardEyebrow>
+          <CategorySpending
+            rows={props.categoryComparison}
+            categoryNames={props.categoryNames}
+            categoryColors={props.categoryColors}
+            currency={props.currency}
+          />
+        </section>
+
+        <section className="flex min-w-0 flex-col gap-3">
+          <CardEyebrow>Evolução por categoria</CardEyebrow>
+          <CategoryEvolution
+            rows={props.categoryEvolution}
+            categoryNames={props.categoryNames}
+            categoryColors={props.categoryColors}
+            currency={props.currency}
+          />
+        </section>
+      </div>
+
+      <section className="flex flex-col gap-3">
+        <CardEyebrow>Receita x Despesa</CardEyebrow>
+        <IncomeVsExpense weeks={props.weeklySeries} currency={props.currency} />
+      </section>
+
+      <section className="flex flex-col gap-3 pb-2.5">
+        <CardEyebrow>Maiores gastos</CardEyebrow>
+        <TopExpenses transactions={props.topExpenses} currency={props.currency} />
       </section>
     </div>
   )
