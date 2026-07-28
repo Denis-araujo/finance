@@ -26,6 +26,16 @@ export function CategorySpending({
     )
   }
 
+  // `row.barPct` vem de compareCategories escalado pelo maior valor entre
+  // este mês E o anterior (decisão 5 da spec) — necessário para o marcador
+  // do mês anterior do Dashboard, mas este componente não desenha marcador.
+  // Sem escala própria, um mês anterior com uma categoria muito maior faria
+  // toda barra daqui nascer minúscula, sem nada na tela que explique por quê.
+  // `rows` já vem ordenado por `amount` decrescente, então `rows[0]` é o
+  // maior valor deste mês; o `|| 1` é defensivo (o early return acima já
+  // garante `rows.length > 0`, então `rows[0]` sempre existe aqui).
+  const maxAmount = rows[0]?.amount || 1
+
   return (
     <Card>
       <div className="flex flex-col gap-3.5">
@@ -47,7 +57,7 @@ export function CategorySpending({
               <div
                 className="h-full rounded-sm"
                 style={{
-                  width: `${row.barPct}%`,
+                  width: `${(row.amount / maxAmount) * 100}%`,
                   background: categoryColors[row.categoryId] ?? 'var(--color-accent)',
                 }}
               />
