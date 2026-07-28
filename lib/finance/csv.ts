@@ -12,8 +12,8 @@ export interface ExportableTransaction {
 /**
  * Cabeçalho em português porque é texto que o usuário lê ao abrir o arquivo
  * numa planilha. As duas primeiras colunas seguem o formato do extrato do
- * Nubank (data ISO, valor com ponto decimal e sinal), então um arquivo
- * exportado daqui volta a entrar pela tela de Importações.
+ * Nubank (data ISO, valor com ponto decimal e sinal), mantendo compatibilidade
+ * com as regras de escape de campo em `dividirCamposCsv`.
  */
 const HEADER = 'Data,Valor,Descrição,Categoria,Conta'
 
