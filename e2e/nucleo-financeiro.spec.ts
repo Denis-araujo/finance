@@ -14,7 +14,7 @@ const prisma = new PrismaClient({
 })
 
 function emailUnico() {
-  return `teste-financeiro-${Date.now()}@exemplo.com`
+  return `teste-financeiro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
 }
 
 async function cadastrarEOnboardar(page: Page, email: string) {

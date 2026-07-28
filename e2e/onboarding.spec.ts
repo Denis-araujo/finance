@@ -1,8 +1,13 @@
 import { test, expect } from '@playwright/test'
 
-/** E-mail único por execução — o cadastro rejeita duplicados. */
+/**
+ * E-mail único por execução — o cadastro rejeita duplicados. O sufixo
+ * aleatório importa: só `Date.now()` colide quando dois testes começam no
+ * mesmo milissegundo, o que acontece com workers em paralelo (o padrão do
+ * Playwright) e derruba o cadastro com violação de unicidade.
+ */
 function emailUnico() {
-  return `teste-${Date.now()}@exemplo.com`
+  return `teste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
 }
 
 test('cadastro e onboarding completo com salário fixo', async ({ page }) => {
@@ -13,8 +18,18 @@ test('cadastro e onboarding completo com salário fixo', async ({ page }) => {
   await page.getByPlaceholder('Senha').fill('senha-de-teste-123')
   await page.getByRole('button', { name: 'Criar conta grátis' }).click()
 
+  // Espera a navegação explicitamente antes de olhar o conteúdo. Sem isto,
+  // um cadastro que falha produz "elemento não encontrado" na asserção
+  // seguinte, sem dizer onde a página realmente parou; com isto a mensagem
+  // mostra a URL de fato ("esperava /boas-vindas, recebeu /login").
+  await expect(page).toHaveURL('/boas-vindas')
+
+  // Busca pelo papel de heading, não por texto solto: o route announcer do
+  // Next (`<div id="__next-route-announcer__">`) repete o título da página
+  // durante a navegação, e um getByText casa com os dois — falha
+  // intermitente de strict mode, dependendo do timing.
   await expect(
-    page.getByText('Isto não é um app de controle de gastos.'),
+    page.getByRole('heading', { name: 'Isto não é um app de controle de gastos.' }),
   ).toBeVisible()
   await page.getByRole('link', { name: 'Vamos te conhecer' }).click()
 

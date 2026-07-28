@@ -12,7 +12,7 @@ const prisma = new PrismaClient({
 })
 
 function emailUnico() {
-  return `teste-importacao-${Date.now()}@exemplo.com`
+  return `teste-importacao-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
 }
 
 const CSV_EXTRATO = [
