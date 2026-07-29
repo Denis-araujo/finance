@@ -167,8 +167,42 @@ describe('lib/db/installments (integração)', () => {
     const row = (await listInstallments(userA)).find((i) => i.description === 'Com Pendente')
 
     expect(row).toBeDefined()
-    expect(row!.seenCount).toBe(1)
+    expect(row!.confirmedDates).toEqual([new Date('2026-07-05T00:00:00Z')])
     expect(row!.installmentAmount).toBe(3_000)
+  })
+
+  it('infere primeiraData corretamente quando a parcela 2 é a primeira confirmada', async () => {
+    const id = await findOrCreateInstallment({
+      userId: userA,
+      creditCardId: cardA,
+      description: 'Primeira Confirmada Nao E A Um',
+      totalCount: 5,
+      installmentAmount: 10_000,
+      currentNumber: 2,
+      transactionDate: new Date('2026-07-15T00:00:00Z'),
+    })
+
+    await prisma.transaction.create({
+      data: {
+        userId: userA,
+        data: new Date('2026-07-15T00:00:00Z'),
+        valor: 10_000,
+        descricao: 'Primeira Confirmada Nao E A Um',
+        tipo: 'DESPESA',
+        status: 'CONFIRMADA',
+        creditCardId: cardA,
+        installmentId: id,
+      },
+    })
+
+    const row = (await listInstallments(userA)).find(
+      (i) => i.description === 'Primeira Confirmada Nao E A Um',
+    )
+
+    expect(row).toBeDefined()
+    // currentNumber: 2 em julho → primeiraData recua 1 mês → junho.
+    expect(row!.firstInstallmentDate).toEqual(new Date('2026-06-15T00:00:00Z'))
+    expect(row!.confirmedDates).toEqual([new Date('2026-07-15T00:00:00Z')])
   })
 
   it('não lista parcelamento sem nenhuma transação confirmada', async () => {

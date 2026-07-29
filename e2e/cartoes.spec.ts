@@ -125,11 +125,10 @@ test('importar fatura com parcelas mostra a compra em Parcelas futuras', async (
 
   await page.goto('/cartoes')
   await expect(page.getByText('Shopee Webcontinental')).toBeVisible()
-  // `seenCount` (lib/db/installments.ts) conta transações CONFIRMADA
-  // ligadas ao parcelamento, não o número embutido no rótulo "Parcela N/M"
-  // — comportamento deliberado e coberto por teste em
-  // lib/db/installments.test.ts ("conta só as transações CONFIRMADA como
-  // parcelas vistas"). Como esta é a primeira parcela confirmada dessa
-  // compra, seenCount = 1 e nextNumber = seenCount + 1 = 2, e não 3.
-  await expect(page.getByText(/parcela 2\/5/)).toBeVisible()
+  // A parcela importada é a 2/5: a próxima a vencer é a 3/5, não a 2/5 —
+  // `nextNumber` deriva do número real da parcela (via `primeiraData`), não
+  // de uma contagem de transações, senão a primeira parcela confirmada de
+  // uma compra em andamento (ex.: usuário começou a importar faturas
+  // depois da parcela 1) mostraria o número errado.
+  await expect(page.getByText(/parcela 3\/5/)).toBeVisible()
 })

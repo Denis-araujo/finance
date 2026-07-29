@@ -7,8 +7,10 @@ export interface InstallmentRow {
   description: string
   totalCount: number
   installmentAmount: number
-  /** Parcelas já vistas: transações CONFIRMADA ligadas a este parcelamento. */
-  seenCount: number
+  /** Data da primeira parcela (UTC). */
+  firstInstallmentDate: Date
+  /** Datas das transações CONFIRMADA ligadas a este parcelamento. */
+  confirmedDates: Date[]
 }
 
 export interface FindOrCreateInstallmentInput {
@@ -33,7 +35,7 @@ export async function listInstallments(userId: string): Promise<InstallmentRow[]
   const items = await prisma.installment.findMany({
     where: { userId },
     include: {
-      transactions: { where: { status: 'CONFIRMADA' }, select: { id: true } },
+      transactions: { where: { status: 'CONFIRMADA' }, select: { data: true } },
     },
     orderBy: { criadoEm: 'desc' },
   })
@@ -46,7 +48,8 @@ export async function listInstallments(userId: string): Promise<InstallmentRow[]
       description: item.descricao,
       totalCount: item.numeroParcelas,
       installmentAmount: Math.round(item.valorTotal / item.numeroParcelas),
-      seenCount: item.transactions.length,
+      firstInstallmentDate: item.primeiraData,
+      confirmedDates: item.transactions.map((transaction) => transaction.data),
     }))
 }
 
