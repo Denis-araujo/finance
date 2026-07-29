@@ -20,6 +20,8 @@ export interface ReportTransaction extends AggregableTransaction {
   categoryName: string | null
   categoryColor: string | null
   accountName: string | null
+  /** Necessário para separar transações por cartão (Sub-projeto 4). */
+  creditCardId: string | null
 }
 
 /**
@@ -54,6 +56,7 @@ export async function findTransactionsInRange(
     // Transação de cartão não tem conta; mostrar o nome do cartão é mais
     // útil que deixar em branco.
     accountName: row.account?.nome ?? row.creditCard?.nome ?? null,
+    creditCardId: row.creditCardId,
   }))
 }
 

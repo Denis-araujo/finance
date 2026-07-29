@@ -119,6 +119,7 @@ describe('RecentTransactions', () => {
             categoryName: 'Alimentação',
             categoryColor: '#f00',
             accountName: 'Conta corrente',
+            creditCardId: null,
           },
         ]}
       />,

@@ -107,6 +107,7 @@ describe('TopExpenses', () => {
             categoryName: 'Lazer',
             categoryColor: '#0f0',
             accountName: 'Conta corrente',
+            creditCardId: null,
           },
         ]}
       />,
