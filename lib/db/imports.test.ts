@@ -348,4 +348,48 @@ describe('lib/db/imports (integração)', () => {
 
     expect(await confirmImport(importId, userB)).toBe(false)
   })
+
+  it('grava o installmentId quando a linha faz parte de um parcelamento', async () => {
+    const card = await prisma.creditCard.create({
+      data: {
+        userId: userA,
+        accountId: contaA,
+        nome: 'Cartão do teste de parcela',
+        limite: 100_000,
+        diaFechamento: 20,
+        diaVencimento: 27,
+      },
+    })
+    const installment = await prisma.installment.create({
+      data: {
+        userId: userA,
+        creditCardId: card.id,
+        descricao: 'Compra parcelada',
+        valorTotal: 30_000,
+        numeroParcelas: 3,
+        primeiraData: new Date('2026-07-01T00:00:00Z'),
+      },
+    })
+
+    const importId = await createImportComLinhas({
+      userId: userA,
+      nomeArquivo: 'fatura.csv',
+      formato: 'csv',
+      destino: { creditCardId: card.id },
+      totalLinhas: 1,
+      linhas: [
+        {
+          data: new Date('2026-07-10T00:00:00Z'),
+          valor: 10_000,
+          descricao: 'Compra parcelada',
+          tipo: 'DESPESA',
+          categoryId: null,
+          installmentId: installment.id,
+        },
+      ],
+    })
+
+    const record = await getImportComLinhas(importId, userA)
+    expect(record!.transactions[0].installmentId).toBe(installment.id)
+  })
 })

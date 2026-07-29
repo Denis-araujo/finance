@@ -19,7 +19,11 @@ export type DestinoImportacao =
   | { accountId: string; creditCardId?: undefined }
   | { accountId?: undefined; creditCardId: string }
 
-export type LinhaParaGravar = LinhaImportada & { categoryId: string | null }
+export type LinhaParaGravar = LinhaImportada & {
+  categoryId: string | null
+  /** Preenchido só quando a linha é parcela de uma compra parcelada. */
+  installmentId?: string | null
+}
 
 interface CriarImportInput {
   userId: string
@@ -70,6 +74,7 @@ export async function createImportComLinhas(input: CriarImportInput): Promise<st
           status: 'PENDENTE_REVISAO' as const,
           origem: 'IMPORTADA' as const,
           categoryId: linha.categoryId,
+          installmentId: linha.installmentId ?? null,
           accountId: input.destino.accountId ?? null,
           creditCardId: input.destino.creditCardId ?? null,
           importId: criado.id,

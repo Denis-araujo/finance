@@ -5,8 +5,10 @@ import { prisma } from '@/lib/db/client'
 import { parseNubankExtrato } from '@/lib/import/nubankExtrato'
 import { parseNubankFatura } from '@/lib/import/nubankFatura'
 import { matchRuleDoTipo } from '@/lib/import/categoryRules'
+import { parseInstallmentLabel } from '@/lib/import/parcelamento'
 import { filtrarDuplicatas, intervaloDeDatas } from '@/lib/import/dedupe'
 import { listCategoryRules } from '@/lib/db/categoryRules'
+import { findOrCreateInstallment } from '@/lib/db/installments'
 import {
   buscarExistentesNoPeriodo,
   createImportComLinhas,
@@ -95,10 +97,38 @@ export async function POST(request: Request) {
   // `tipoCategoria` porque `matchRuleDoTipo` (lib/import/) não depende de
   // Prisma e não conhece a forma aninhada do relacionamento.
   const regrasComTipo = regras.map((r) => ({ ...r, tipoCategoria: r.category.tipo }))
-  const linhas = novas.map((linha) => ({
-    ...linha,
-    categoryId: matchRuleDoTipo(linha.descricao, linha.tipo, regrasComTipo),
-  }))
+  // A detecção de parcelamento só roda em fatura: "Parcela 2/5" num extrato
+  // de conta é coincidência textual, e um Installment precisa de um
+  // creditCardId, que a importação de extrato não tem.
+  const linhas = await Promise.all(
+    novas.map(async (linha) => {
+      const categoryId = matchRuleDoTipo(linha.descricao, linha.tipo, regrasComTipo)
+
+      const installmentLabel =
+        tipoImportacao === 'fatura' && destino.creditCardId
+          ? parseInstallmentLabel(linha.descricao)
+          : null
+
+      if (!installmentLabel || !destino.creditCardId) {
+        return { ...linha, categoryId }
+      }
+
+      const installmentId = await findOrCreateInstallment({
+        userId,
+        creditCardId: destino.creditCardId,
+        description: installmentLabel.cleanDescription,
+        totalCount: installmentLabel.total,
+        installmentAmount: linha.valor,
+        currentNumber: installmentLabel.current,
+        transactionDate: linha.data,
+      })
+
+      // A descrição gravada perde o sufixo " - Parcela N/M": ele já está
+      // representado pelo vínculo com o Installment, e repeti-lo em cada
+      // transação polui a lista de Transações.
+      return { ...linha, descricao: installmentLabel.cleanDescription, categoryId, installmentId }
+    }),
+  )
 
   try {
     const importId = await createImportComLinhas({
