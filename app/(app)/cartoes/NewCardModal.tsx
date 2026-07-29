@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -94,90 +95,110 @@ export function NewCardModal({
       >
         <div className="text-base font-semibold text-ink-strong">Adicionar cartão</div>
 
-        <Input
-          label="Nome"
-          placeholder="Ex: Cartão Nubank"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Input
-          label="Bandeira (opcional)"
-          placeholder="Ex: Mastercard"
-          value={brand}
-          onChange={(event) => setBrand(event.target.value)}
-        />
+        {accounts.length === 0 ? (
+          <>
+            <div className="text-[13px] text-ink-soft">
+              Você precisa de uma conta bancária antes de cadastrar um cartão. Crie uma conta em{' '}
+              <Link href="/contas" className="font-semibold text-accent">
+                Contas
+              </Link>{' '}
+              e volte aqui para vincular o cartão a ela.
+            </div>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-medium text-ink-soft">Conta vinculada</span>
-          <select
-            aria-label="Conta vinculada"
-            className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
-            value={accountId}
-            onChange={(event) => setAccountId(event.target.value)}
-          >
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.nome}
-              </option>
-            ))}
-          </select>
-        </label>
+            <div className="mt-1 flex justify-end">
+              <Button variant="secondary" onClick={onClose}>
+                Fechar
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Input
+              label="Nome"
+              placeholder="Ex: Cartão Nubank"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <Input
+              label="Bandeira (opcional)"
+              placeholder="Ex: Mastercard"
+              value={brand}
+              onChange={(event) => setBrand(event.target.value)}
+            />
 
-        <Input
-          label="Limite"
-          placeholder="0,00"
-          value={limit}
-          onChange={(event) => setLimit(event.target.value)}
-        />
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12.5px] font-medium text-ink-soft">Conta vinculada</span>
+              <select
+                aria-label="Conta vinculada"
+                className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
+                value={accountId}
+                onChange={(event) => setAccountId(event.target.value)}
+              >
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <div className="flex gap-3">
-          <label className="flex flex-1 flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-ink-soft">Dia de fechamento</span>
-            <select
-              aria-label="Dia de fechamento"
-              className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
-              value={closingDay}
-              onChange={(event) => setClosingDay(Number(event.target.value))}
-            >
-              {DAYS.map((day) => (
-                <option key={day} value={day}>
-                  {day}
-                </option>
-              ))}
-            </select>
-          </label>
+            <Input
+              label="Limite"
+              placeholder="0,00"
+              value={limit}
+              onChange={(event) => setLimit(event.target.value)}
+            />
 
-          <label className="flex flex-1 flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-ink-soft">Dia de vencimento</span>
-            <select
-              aria-label="Dia de vencimento"
-              className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
-              value={dueDay}
-              onChange={(event) => setDueDay(Number(event.target.value))}
-            >
-              {DAYS.map((day) => (
-                <option key={day} value={day}>
-                  {day}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+            <div className="flex gap-3">
+              <label className="flex flex-1 flex-col gap-1.5">
+                <span className="text-[12.5px] font-medium text-ink-soft">Dia de fechamento</span>
+                <select
+                  aria-label="Dia de fechamento"
+                  className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
+                  value={closingDay}
+                  onChange={(event) => setClosingDay(Number(event.target.value))}
+                >
+                  {DAYS.map((day) => (
+                    <option key={day} value={day}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-        {error && (
-          <div role="alert" className="text-[12.5px] text-danger">
-            {error}
-          </div>
+              <label className="flex flex-1 flex-col gap-1.5">
+                <span className="text-[12.5px] font-medium text-ink-soft">Dia de vencimento</span>
+                <select
+                  aria-label="Dia de vencimento"
+                  className="rounded-control border border-line bg-field px-3 py-2.5 text-[13.5px] text-ink"
+                  value={dueDay}
+                  onChange={(event) => setDueDay(Number(event.target.value))}
+                >
+                  {DAYS.map((day) => (
+                    <option key={day} value={day}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {error && (
+              <div role="alert" className="text-[12.5px] text-danger">
+                {error}
+              </div>
+            )}
+
+            <div className="mt-1 flex justify-end gap-2">
+              <Button variant="secondary" onClick={onClose}>
+                Cancelar
+              </Button>
+              <Button onClick={onSubmit} disabled={submitting}>
+                {submitting ? 'Adicionando…' : 'Adicionar'}
+              </Button>
+            </div>
+          </>
         )}
-
-        <div className="mt-1 flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={onSubmit} disabled={submitting}>
-            {submitting ? 'Adicionando…' : 'Adicionar'}
-          </Button>
-        </div>
       </div>
     </div>
   )

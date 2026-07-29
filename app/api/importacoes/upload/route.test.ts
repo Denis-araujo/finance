@@ -126,6 +126,60 @@ describe('POST /api/importacoes/upload — detecção de parcelamento (integraç
     expect(importado.transactions[0].installmentId).toBeNull()
   })
 
+  it('reimportar a mesma fatura com "Parcela N/M" não duplica a transação (dedupe roda sobre a descrição já limpa)', async () => {
+    const csv = `${CABECALHO_FATURA}\n2026-07-13,Shopee Webcontinental - Parcela 2/5,"120,00"`
+
+    const primeiraRequisicao = uploadRequest(
+      { tipoImportacao: 'fatura', destinoId: cardA },
+      csv,
+      'fatura-reimportar.csv',
+    )
+    const primeiraResposta = await POST(primeiraRequisicao)
+    const primeiroCorpo = await primeiraResposta.json()
+    expect(primeiroCorpo.ok).toBe(true)
+    expect(primeiroCorpo.resumo.importadas).toBe(1)
+    expect(primeiroCorpo.resumo.duplicadas).toBe(0)
+
+    const primeiroImport = await prisma.import.findUniqueOrThrow({
+      where: { id: primeiroCorpo.importId },
+      include: { transactions: true },
+    })
+    expect(primeiroImport.transactions).toHaveLength(1)
+    expect(primeiroImport.transactions[0].descricao).toBe('Shopee Webcontinental')
+
+    // Reimportação: o CSV cru ainda tem o sufixo "- Parcela 2/5", mas a
+    // linha gravada na primeira importação já não tem — a chave de dedupe
+    // precisa comparar a descrição LIMPA em ambos os lados, senão a
+    // reimportação inteira do arquivo passa pelo dedupe como se fosse nova
+    // e duplica a compra parcelada.
+    const segundaRequisicao = uploadRequest(
+      { tipoImportacao: 'fatura', destinoId: cardA },
+      csv,
+      'fatura-reimportar.csv',
+    )
+    const segundaResposta = await POST(segundaRequisicao)
+    const segundoCorpo = await segundaResposta.json()
+    expect(segundoCorpo.ok).toBe(true)
+    expect(segundoCorpo.resumo.importadas).toBe(0)
+    expect(segundoCorpo.resumo.duplicadas).toBe(1)
+
+    const totalTransacoes = await prisma.transaction.count({
+      where: {
+        userId: userA,
+        creditCardId: cardA,
+        descricao: 'Shopee Webcontinental',
+      },
+    })
+    expect(totalTransacoes).toBe(1)
+
+    // A mesma compra, vista duas vezes, também deve continuar ligada a um
+    // único Installment — não a dois registros concorrentes.
+    const parcelamentos = await prisma.installment.findMany({
+      where: { userId: userA, creditCardId: cardA, descricao: 'Shopee Webcontinental' },
+    })
+    expect(parcelamentos).toHaveLength(1)
+  })
+
   it('extrato com "Parcela N/M" no texto NÃO liga Installment (guarda de tipoImportacao/creditCardId)', async () => {
     const csv = `${CABECALHO_EXTRATO}\n2026-07-12,"-50,00",id1,Loja - Parcela 2/5`
     const request = uploadRequest(

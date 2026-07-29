@@ -13,6 +13,7 @@ import {
   buscarExistentesNoPeriodo,
   createImportComLinhas,
   type DestinoImportacao,
+  type LinhaParaGravar,
 } from '@/lib/db/imports'
 
 const TAMANHO_MAXIMO = 5 * 1024 * 1024
@@ -86,49 +87,69 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: resultado.erro }, { status: 400 })
   }
 
-  const intervalo = intervaloDeDatas(resultado.linhas)
+  // A detecção de parcelamento só roda em fatura: "Parcela 2/5" num extrato
+  // de conta é coincidência textual, e um Installment precisa de um
+  // creditCardId, que a importação de extrato não tem.
+  //
+  // Isso roda ANTES da deduplicação, e não depois: a linha que fica
+  // gravada no banco tem a descrição já sem o sufixo " - Parcela N/M"
+  // (ver mais abaixo), então a chave de dedupe (`chaveDuplicata`) precisa
+  // comparar contra essa MESMA descrição limpa. Se a limpeza acontecesse só
+  // depois do dedupe, reimportar a mesma fatura compararia a descrição CRUA
+  // (com sufixo) contra o que já está gravado (sem sufixo) — a chave nunca
+  // bateria, e cada reimportação duplicaria a compra parcelada em silêncio.
+  const linhasComRotulo = resultado.linhas.map((linha) => {
+    const installmentLabel =
+      tipoImportacao === 'fatura' && destino.creditCardId
+        ? parseInstallmentLabel(linha.descricao)
+        : null
+
+    if (!installmentLabel) return { ...linha, installmentLabel: null }
+
+    return { ...linha, descricao: installmentLabel.cleanDescription, installmentLabel }
+  })
+
+  const intervalo = intervaloDeDatas(linhasComRotulo)
   const existentes = intervalo
     ? await buscarExistentesNoPeriodo(userId, destino, intervalo.de, intervalo.ate)
     : []
-  const { novas, duplicadas } = filtrarDuplicatas(resultado.linhas, existentes)
+  const { novas, duplicadas } = filtrarDuplicatas(linhasComRotulo, existentes)
 
   const regras = await listCategoryRules(userId)
   // `category.tipo` vem do include de `listCategoryRules` — repassado como
   // `tipoCategoria` porque `matchRuleDoTipo` (lib/import/) não depende de
   // Prisma e não conhece a forma aninhada do relacionamento.
   const regrasComTipo = regras.map((r) => ({ ...r, tipoCategoria: r.category.tipo }))
-  // A detecção de parcelamento só roda em fatura: "Parcela 2/5" num extrato
-  // de conta é coincidência textual, e um Installment precisa de um
-  // creditCardId, que a importação de extrato não tem.
-  const linhas = await Promise.all(
-    novas.map(async (linha) => {
-      const categoryId = matchRuleDoTipo(linha.descricao, linha.tipo, regrasComTipo)
 
-      const installmentLabel =
-        tipoImportacao === 'fatura' && destino.creditCardId
-          ? parseInstallmentLabel(linha.descricao)
-          : null
+  // Loop sequencial, não `Promise.all`: `findOrCreateInstallment` é um
+  // `findFirst` + `create` sem constraint única por trás, então não é
+  // atômico. Duas linhas da MESMA fatura com a mesma chave de agrupamento
+  // (cartão, descrição limpa, total de parcelas) — por exemplo, duas
+  // parcelas da mesma compra num único arquivo — poderiam passar pelo
+  // `findFirst` ao mesmo tempo, nenhuma achar a outra, e ambas criarem um
+  // `Installment` novo. Esperar cada chamada terminar antes da próxima
+  // fecha essa corrida.
+  const linhas: LinhaParaGravar[] = []
+  for (const linha of novas) {
+    const categoryId = matchRuleDoTipo(linha.descricao, linha.tipo, regrasComTipo)
 
-      if (!installmentLabel || !destino.creditCardId) {
-        return { ...linha, categoryId }
-      }
+    if (!linha.installmentLabel || !destino.creditCardId) {
+      linhas.push({ ...linha, categoryId })
+      continue
+    }
 
-      const installmentId = await findOrCreateInstallment({
-        userId,
-        creditCardId: destino.creditCardId,
-        description: installmentLabel.cleanDescription,
-        totalCount: installmentLabel.total,
-        installmentAmount: linha.valor,
-        currentNumber: installmentLabel.current,
-        transactionDate: linha.data,
-      })
+    const installmentId = await findOrCreateInstallment({
+      userId,
+      creditCardId: destino.creditCardId,
+      description: linha.installmentLabel.cleanDescription,
+      totalCount: linha.installmentLabel.total,
+      installmentAmount: linha.valor,
+      currentNumber: linha.installmentLabel.current,
+      transactionDate: linha.data,
+    })
 
-      // A descrição gravada perde o sufixo " - Parcela N/M": ele já está
-      // representado pelo vínculo com o Installment, e repeti-lo em cada
-      // transação polui a lista de Transações.
-      return { ...linha, descricao: installmentLabel.cleanDescription, categoryId, installmentId }
-    }),
-  )
+    linhas.push({ ...linha, categoryId, installmentId })
+  }
 
   try {
     const importId = await createImportComLinhas({
@@ -150,9 +171,14 @@ export async function POST(request: Request) {
       },
     })
   } catch (erro) {
-    // A gravação é atômica, então uma falha aqui não deixa linha órfã. O
-    // Import registra a falha só quando já existe; se a própria criação
-    // falhou, não há o que registrar.
+    // `createImportComLinhas` é atômica, então uma falha aqui não deixa
+    // Import nem Transaction órfãos — mas `findOrCreateInstallment` já
+    // rodou (e já fez seu próprio `create`) antes deste try, fora dessa
+    // transação. Um `Installment` pode, então, persistir mesmo que a
+    // gravação do import falhe logo em seguida. O impacto é baixo:
+    // `listInstallments` já filtra parcelamentos sem nenhuma transação
+    // CONFIRMADA, e uma importação futura reaproveita o registro em vez de
+    // criar outro (mesma chave de agrupamento).
     console.error('Falha ao gravar importação', erro)
     return NextResponse.json(
       { ok: false, error: 'Não foi possível gravar a importação.' },

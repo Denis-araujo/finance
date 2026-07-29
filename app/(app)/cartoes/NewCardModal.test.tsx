@@ -98,4 +98,19 @@ describe('NewCardModal', () => {
 
     expect(await screen.findByText('Conta não encontrada.')).toBeInTheDocument()
   })
+
+  it('sem contas cadastradas, mostra estado vazio em vez do formulário', () => {
+    renderModal({ accounts: [] })
+
+    expect(
+      screen.getByText(/precisa de uma conta bancária antes de cadastrar um cartão/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Conta vinculada')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Adicionar' })).not.toBeInTheDocument()
+
+    // Só resta o botão de fechar — clicá-lo não deve chamar a action, já
+    // que não há nada válido para submeter.
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(addCreditCard).not.toHaveBeenCalled()
+  })
 })

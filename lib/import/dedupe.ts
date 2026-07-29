@@ -28,12 +28,12 @@ export function chaveDuplicata(t: TransacaoExistente): string {
  * compra duas vezes é indistinguível de uma duplicata real, e a spec
  * (seção 7) aceita descartar a segunda: duplicar saldo em silêncio é pior.
  */
-export function filtrarDuplicatas(
-  linhas: LinhaImportada[],
+export function filtrarDuplicatas<T extends LinhaImportada = LinhaImportada>(
+  linhas: T[],
   existentes: TransacaoExistente[],
-): { novas: LinhaImportada[]; duplicadas: number } {
+): { novas: T[]; duplicadas: number } {
   const vistas = new Set(existentes.map(chaveDuplicata))
-  const novas: LinhaImportada[] = []
+  const novas: T[] = []
   let duplicadas = 0
 
   for (const linha of linhas) {
@@ -53,7 +53,9 @@ export function filtrarDuplicatas(
  * Limita a consulta de duplicatas ao período do arquivo, em vez de carregar
  * todas as transações da conta.
  */
-export function intervaloDeDatas(linhas: LinhaImportada[]): { de: Date; ate: Date } | null {
+export function intervaloDeDatas<T extends LinhaImportada = LinhaImportada>(
+  linhas: T[],
+): { de: Date; ate: Date } | null {
   if (linhas.length === 0) return null
 
   let de = linhas[0].data
