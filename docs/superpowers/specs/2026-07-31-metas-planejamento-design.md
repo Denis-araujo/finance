@@ -125,6 +125,8 @@ Tabela completa do badge:
 | previsão posterior ao prazo | atrasada |
 | ritmo 0 com valor faltando | sem ritmo |
 
+A tabela é uma lista de casos, não uma ordem de avaliação: uma meta pode ser ao mesmo tempo "sem prazo" e "sem ritmo". Nesse encontro **"sem ritmo" vence** — é a informação acionável, e é o que a seção 7 pede para a meta sem nenhum aporte.
+
 A comparação é por **mês**, não por dia: previsão e prazo são apresentados como `nov/2026`, e comparar dias sugeriria uma precisão que uma média de 3 meses não tem.
 
 ### Decisão 6 — O limite do mês tem fallback, não job
