@@ -111,6 +111,10 @@ function computeStatus(
   if (goal.completed || remaining === 0) return 'concluida'
   // Antes de "em andamento": a spec (seção 7) exige que meta sem aporte
   // nenhum apareça como "sem ritmo", inclusive quando também não tem prazo.
+  // `forecast === null` nunca dispara sozinho aqui — monthlyPace === 0 e
+  // forecast === null sempre andam juntos (ver computeGoalProgress) — mas a
+  // checagem é o que permite ao TypeScript estreitar `forecast` de
+  // `Date | null` para `Date` na comparação abaixo (:119); não remover.
   if (monthlyPace === 0 || forecast === null) return 'semRitmo'
   if (goal.deadline === null) return 'emAndamento'
 
@@ -120,6 +124,18 @@ function computeStatus(
   if (diff < 0) return 'adiantada'
   if (diff === 0) return 'noRitmo'
   return 'atrasada'
+}
+
+/**
+ * Ordena metas por proximidade da conclusão: maior percentual primeiro;
+ * empate desempata pelo menor valor faltante. Única fonte da noção de "mais
+ * perto de bater a meta" — o tile "Próxima conquista" (computeGoalsOverview)
+ * e a lista "Próximas conquistas" (page.tsx) usam este comparador para não
+ * divergir entre si num empate de percentual.
+ */
+export function compareGoalProximity(a: GoalProgress, b: GoalProgress): number {
+  if (a.pct !== b.pct) return b.pct - a.pct
+  return a.remaining - b.remaining
 }
 
 export interface GoalsOverview {
@@ -141,7 +157,7 @@ export function computeGoalsOverview(
   let activeCount = 0
   let pctSum = 0
   let nextAchievement: { goalId: string; pct: number } | null = null
-  let nextRemaining = 0
+  let bestProgress: GoalProgress | null = null
 
   for (const goal of goals) {
     totalSaved += goal.currentAmount
@@ -152,14 +168,9 @@ export function computeGoalsOverview(
     activeCount += 1
     pctSum += progress.pct
 
-    const better =
-      nextAchievement === null ||
-      progress.pct > nextAchievement.pct ||
-      (progress.pct === nextAchievement.pct && progress.remaining < nextRemaining)
-
-    if (better) {
+    if (bestProgress === null || compareGoalProximity(progress, bestProgress) < 0) {
       nextAchievement = { goalId: goal.id, pct: progress.pct }
-      nextRemaining = progress.remaining
+      bestProgress = progress
     }
   }
 

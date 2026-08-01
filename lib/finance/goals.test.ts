@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { computeGoalProgress, computeGoalsOverview, type ContributionInput, type GoalInput } from './goals'
+import {
+  computeGoalProgress,
+  computeGoalsOverview,
+  compareGoalProximity,
+  type ContributionInput,
+  type GoalInput,
+} from './goals'
 
 const TODAY = new Date('2026-07-15T00:00:00Z')
 
@@ -268,5 +274,41 @@ describe('computeGoalsOverview', () => {
 
     expect(overview.averagePct).toBe(0)
     expect(overview.nextAchievement).toBeNull()
+  })
+})
+
+describe('compareGoalProximity', () => {
+  // Mesmo empate do achado #3 da revisão final: computeGoalsOverview
+  // (tile "Próxima conquista") e o ranking de "Próximas conquistas" em
+  // page.tsx tinham dois desempates diferentes para o mesmo pct — o
+  // comparador compartilhado precisa concordar com os dois usos.
+  it('desempata percentuais iguais pelo menor valor faltante', () => {
+    const grande = goal({ id: 'grande', targetAmount: 200_000, currentAmount: 100_000 })
+    const pequena = goal({ id: 'pequena', targetAmount: 40_000, currentAmount: 20_000 })
+    const goals = [grande, pequena]
+    const progresses = goals.map((g) => computeGoalProgress(g, [], TODAY))
+    const byId = Object.fromEntries(progresses.map((p) => [p.goalId, p]))
+
+    expect(byId.grande.pct).toBe(byId.pequena.pct)
+
+    const ranked = [...goals].sort((a, b) => compareGoalProximity(byId[a.id], byId[b.id]))
+    expect(ranked.map((g) => g.id)).toEqual(['pequena', 'grande'])
+
+    // A mesma ordenação decide "Próxima conquista" em computeGoalsOverview —
+    // as duas leituras não podem apontar para metas diferentes.
+    expect(computeGoalsOverview(goals, progresses).nextAchievement).toEqual({
+      goalId: 'pequena',
+      pct: byId.pequena.pct,
+    })
+  })
+
+  it('ordena por percentual quando não há empate', () => {
+    const alta = goal({ id: 'alta', targetAmount: 100_000, currentAmount: 80_000 })
+    const baixa = goal({ id: 'baixa', targetAmount: 100_000, currentAmount: 20_000 })
+    const progressoAlta = computeGoalProgress(alta, [], TODAY)
+    const progressoBaixa = computeGoalProgress(baixa, [], TODAY)
+
+    expect(compareGoalProximity(progressoAlta, progressoBaixa)).toBeLessThan(0)
+    expect(compareGoalProximity(progressoBaixa, progressoAlta)).toBeGreaterThan(0)
   })
 })

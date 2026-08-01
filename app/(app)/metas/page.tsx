@@ -6,7 +6,7 @@ import { currentBudgetLimits } from '@/lib/db/budgets'
 import { findTransactionsInRange } from '@/lib/db/reports'
 import { todayLocal } from '@/lib/utils/todayLocal'
 import { startOfMonth, endOfMonth, lastNMonths } from '@/lib/finance/period'
-import { computeGoalProgress, computeGoalsOverview } from '@/lib/finance/goals'
+import { computeGoalProgress, computeGoalsOverview, compareGoalProximity } from '@/lib/finance/goals'
 import { computeGoalsSeries } from '@/lib/finance/goalSeries'
 import { computeBudgetUsage } from '@/lib/finance/budgets'
 import { MetasView } from './MetasView'
@@ -57,7 +57,7 @@ export default async function MetasPage() {
 
   const topGoals = goals
     .filter((goal) => progressById[goal.id].status !== 'concluida')
-    .sort((a, b) => progressById[b.id].pct - progressById[a.id].pct)
+    .sort((a, b) => compareGoalProximity(progressById[a.id], progressById[b.id]))
     .slice(0, TOP_GOALS)
     .map((goal) => ({ goal, progress: progressById[goal.id] }))
 
