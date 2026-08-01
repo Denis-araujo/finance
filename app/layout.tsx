@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import { ThemeProvider } from '@/components/ui/ThemeProvider'
-import { InlineScript } from '@/components/ui/InlineScript'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
@@ -25,8 +24,10 @@ export default function RootLayout({
           escuro vê um flash de tema claro a cada carregamento/navegação
           (o ThemeProvider só corrige o estado depois de montar).
         */}
-        <InlineScript
-          html={`try { var t = localStorage.getItem('echo-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}`}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try { var t = localStorage.getItem('echo-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}`,
+          }}
         />
       </head>
       <body>
