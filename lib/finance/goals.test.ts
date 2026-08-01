@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeGoalProgress, type ContributionInput, type GoalInput } from './goals'
+import { computeGoalProgress, computeGoalsOverview, type ContributionInput, type GoalInput } from './goals'
 
 const TODAY = new Date('2026-07-15T00:00:00Z')
 
@@ -196,5 +196,77 @@ describe('computeGoalProgress — status', () => {
     )
 
     expect(progress.status).toBe('atrasada')
+  })
+})
+
+describe('computeGoalsOverview', () => {
+  const reserva = goal({ id: 'reserva', targetAmount: 100_000, currentAmount: 80_000 })
+  const viagem = goal({ id: 'viagem', targetAmount: 100_000, currentAmount: 20_000 })
+  const notebook = goal({
+    id: 'notebook',
+    targetAmount: 50_000,
+    currentAmount: 50_000,
+    completed: true,
+  })
+
+  function progressesOf(goals: GoalInput[]) {
+    return goals.map((g) => computeGoalProgress(g, [], TODAY))
+  }
+
+  it('devolve estrutura zerada sem metas', () => {
+    expect(computeGoalsOverview([], [])).toEqual({
+      totalSaved: 0,
+      activeCount: 0,
+      nextAchievement: null,
+      averagePct: 0,
+    })
+  })
+
+  it('soma o acumulado de todas as metas, inclusive as concluídas', () => {
+    const goals = [reserva, viagem, notebook]
+
+    expect(computeGoalsOverview(goals, progressesOf(goals)).totalSaved).toBe(150_000)
+  })
+
+  it('conta como ativas só as não concluídas', () => {
+    const goals = [reserva, viagem, notebook]
+
+    expect(computeGoalsOverview(goals, progressesOf(goals)).activeCount).toBe(2)
+  })
+
+  it('elege como próxima conquista a meta ativa de maior progresso', () => {
+    const goals = [reserva, viagem, notebook]
+
+    expect(computeGoalsOverview(goals, progressesOf(goals)).nextAchievement).toEqual({
+      goalId: 'reserva',
+      pct: 80,
+    })
+  })
+
+  it('desempata pelo menor valor faltante', () => {
+    // Duas metas em 50%: falta menos na de alvo menor.
+    const grande = goal({ id: 'grande', targetAmount: 200_000, currentAmount: 100_000 })
+    const pequena = goal({ id: 'pequena', targetAmount: 40_000, currentAmount: 20_000 })
+    const goals = [grande, pequena]
+
+    expect(computeGoalsOverview(goals, progressesOf(goals)).nextAchievement).toEqual({
+      goalId: 'pequena',
+      pct: 50,
+    })
+  })
+
+  it('calcula a média de progresso só entre as ativas', () => {
+    const goals = [reserva, viagem, notebook]
+
+    // (80 + 20) / 2 = 50 — os 100% da concluída ficam de fora.
+    expect(computeGoalsOverview(goals, progressesOf(goals)).averagePct).toBe(50)
+  })
+
+  it('não divide por zero quando todas estão concluídas', () => {
+    const goals = [notebook]
+    const overview = computeGoalsOverview(goals, progressesOf(goals))
+
+    expect(overview.averagePct).toBe(0)
+    expect(overview.nextAchievement).toBeNull()
   })
 })

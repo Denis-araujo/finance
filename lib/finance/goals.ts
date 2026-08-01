@@ -121,3 +121,52 @@ function computeStatus(
   if (diff === 0) return 'noRitmo'
   return 'atrasada'
 }
+
+export interface GoalsOverview {
+  totalSaved: number
+  activeCount: number
+  /** Meta ativa de maior progresso; empate desempata pelo menor faltante. */
+  nextAchievement: { goalId: string; pct: number } | null
+  /** Média simples dos percentuais das metas ativas, 0–100. */
+  averagePct: number
+}
+
+export function computeGoalsOverview(
+  goals: GoalInput[],
+  progresses: GoalProgress[],
+): GoalsOverview {
+  const byId = new Map(progresses.map((progress) => [progress.goalId, progress]))
+
+  let totalSaved = 0
+  let activeCount = 0
+  let pctSum = 0
+  let nextAchievement: { goalId: string; pct: number } | null = null
+  let nextRemaining = 0
+
+  for (const goal of goals) {
+    totalSaved += goal.currentAmount
+
+    const progress = byId.get(goal.id)
+    if (!progress || progress.status === 'concluida') continue
+
+    activeCount += 1
+    pctSum += progress.pct
+
+    const better =
+      nextAchievement === null ||
+      progress.pct > nextAchievement.pct ||
+      (progress.pct === nextAchievement.pct && progress.remaining < nextRemaining)
+
+    if (better) {
+      nextAchievement = { goalId: goal.id, pct: progress.pct }
+      nextRemaining = progress.remaining
+    }
+  }
+
+  return {
+    totalSaved,
+    activeCount,
+    nextAchievement,
+    averagePct: activeCount === 0 ? 0 : Math.round(pctSum / activeCount),
+  }
+}
