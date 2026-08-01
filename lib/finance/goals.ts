@@ -66,7 +66,7 @@ export function computeGoalProgress(
       : Math.min(100, Math.max(0, Math.round((goal.currentAmount / goal.targetAmount) * 100)))
 
   const currentMonth = startOfMonth(today)
-  const windowStart = addMonths(currentMonth, -(PACE_MONTHS - 1))
+  const windowStart = addMonths(currentMonth, -PACE_MONTHS)
 
   // O mês corrente fica de fora: no dia 2 ele está quase vazio e puxaria a
   // previsão para longe todo início de mês.

@@ -47,8 +47,8 @@ describe('computeGoalProgress — progresso', () => {
 
 describe('computeGoalProgress — ritmo', () => {
   it('faz a média dos 3 meses completos anteriores', () => {
-    // Abril fica fora da janela; maio, junho e julho-parcial entram na conta
-    // só onde devem: 30.000 em abr (fora), 30.000 em mai, 60.000 em jun.
+    // Para julho, os 3 meses completos anteriores são abril, maio e junho —
+    // os três entram na soma. Julho, pela metade, fica de fora.
     const progress = computeGoalProgress(
       goal(),
       [
@@ -59,8 +59,8 @@ describe('computeGoalProgress — ritmo', () => {
       TODAY,
     )
 
-    // (0 + 30.000 + 60.000) / 3 meses = 30.000
-    expect(progress.monthlyPace).toBe(30_000)
+    // (30.000 + 30.000 + 60.000) / 3 meses = 40.000
+    expect(progress.monthlyPace).toBe(40_000)
   })
 
   it('ignora os aportes do mês corrente, que ainda está pela metade', () => {
@@ -116,12 +116,12 @@ describe('computeGoalProgress — previsão', () => {
     // Faltam 60.000 com ritmo de 25.000/mês: 2,4 meses viram 3.
     const progress = computeGoalProgress(
       goal(),
-      [contribution('2026-04-10', 75_000), contribution('2026-05-10', 75_000), contribution('2026-06-10', 75_000)],
+      [contribution('2026-04-10', 25_000), contribution('2026-05-10', 25_000), contribution('2026-06-10', 25_000)],
       TODAY,
     )
 
-    expect(progress.monthlyPace).toBe(50_000)
-    expect(progress.forecast).toEqual(new Date('2026-09-01T00:00:00Z'))
+    expect(progress.monthlyPace).toBe(25_000)
+    expect(progress.forecast).toEqual(new Date('2026-10-01T00:00:00Z'))
   })
 
   it('atravessa a virada de ano', () => {
