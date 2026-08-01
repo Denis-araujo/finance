@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
+import { requireProfile } from '../requireProfile'
 import { listCategories } from '@/lib/db/categories'
 import { listGoals, listContributions } from '@/lib/db/goals'
 import { currentBudgetLimits } from '@/lib/db/budgets'
@@ -23,7 +24,7 @@ export default async function MetasPage() {
   const currentMonth = startOfMonth(today)
   const seriesStart = lastNMonths(today, SERIES_MONTHS)[0]
 
-  const [goals, contributions, limits, categories, transactions, profile] = await Promise.all([
+  const [goals, contributions, limits, categories, transactions, profileRow] = await Promise.all([
     listGoals(userId),
     // A janela da série é a mesma que a reconstrução para trás precisa.
     listContributions(userId, seriesStart),
@@ -32,6 +33,8 @@ export default async function MetasPage() {
     findTransactionsInRange(userId, currentMonth, endOfMonth(today)),
     getProfile(userId),
   ])
+
+  const profile = await requireProfile(userId, profileRow)
 
   const goalInputs = goals.map((goal) => ({
     id: goal.id,
@@ -66,9 +69,9 @@ export default async function MetasPage() {
 
   return (
     <MetasView
-      nomeUsuario={profile!.nome}
+      nomeUsuario={profile.nome}
       email={session.user!.email ?? ''}
-      currency={profile!.moedaBase}
+      currency={profile.moedaBase}
       today={today}
       goals={goals}
       progressById={progressById}

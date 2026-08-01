@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
+import { requireProfile } from '../requireProfile'
 import { listCategories } from '@/lib/db/categories'
 import { findTransactionsInRange } from '@/lib/db/reports'
 import { todayLocal } from '@/lib/utils/todayLocal'
@@ -29,11 +30,13 @@ export default async function RelatoriosPage() {
   const previousMonthDate = previousMonth(today)
   const months = lastNMonths(today, WINDOW_MONTHS)
 
-  const [transactions, categories, profile] = await Promise.all([
+  const [transactions, categories, profileRow] = await Promise.all([
     findTransactionsInRange(userId, months[0], endOfMonth(today)),
     listCategories(userId),
     getProfile(userId),
   ])
+
+  const profile = await requireProfile(userId, profileRow)
 
   const currentMonthTx = transactions.filter((t) => t.date >= currentMonth)
   const previousMonthTx = transactions.filter((t) => t.date >= previousMonthDate && t.date < currentMonth)
@@ -47,9 +50,9 @@ export default async function RelatoriosPage() {
 
   return (
     <ReportsView
-      nomeUsuario={profile!.nome}
+      nomeUsuario={profile.nome}
       email={session.user!.email ?? ''}
-      currency={profile!.moedaBase}
+      currency={profile.moedaBase}
       monthLabels={months.map(monthLabel)}
       monthlySeries={computeMonthlySeries(transactions, months)}
       weeklySeries={computeWeeklySeries(currentMonthTx, currentMonth)}

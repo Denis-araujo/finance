@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
-import { userExists } from '@/lib/db/users'
+import { requireProfile } from './requireProfile'
 import { Sidebar } from '@/components/layout/Sidebar'
 
 export default async function AppLayout({
@@ -14,18 +14,12 @@ export default async function AppLayout({
 
   // O middleware garante que há sessão, mas não consegue checar nem a
   // existência do usuário nem o onboarding — ele roda no edge, sem Prisma.
-  //
-  // A checagem de existência vem antes: como o JWT sobrevive ao usuário, um
-  // cookie órfão chegaria aqui sem perfil e seria mandado para o onboarding,
-  // que não teria como terminar (o upsert do perfil esbarra na FK).
-  if (!(await userExists(sessao.user.id))) {
-    redirect('/api/sessao-invalida')
-  }
-
-  const perfil = await getProfile(sessao.user.id)
-  if (!perfil?.onboardingConcluido) {
-    redirect('/boas-vindas')
-  }
+  // Mesma regra que as pages aplicam, na mesma função: layout e page
+  // renderizam em paralelo, então as duas precisam se defender sozinhas.
+  const perfil = await requireProfile(
+    sessao.user.id,
+    await getProfile(sessao.user.id)
+  )
 
   return (
     <div className="flex h-screen w-full bg-canvas">

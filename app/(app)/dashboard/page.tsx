@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
+import { requireProfile } from '../requireProfile'
 import { listCategories } from '@/lib/db/categories'
 import { findTransactionsInRange, findAccountBalances } from '@/lib/db/reports'
 import { currentBudgetLimits } from '@/lib/db/budgets'
@@ -33,13 +34,15 @@ export default async function DashboardPage() {
 
   // Uma consulta só cobre os dois meses; separar em duas iria ao banco duas
   // vezes para os mesmos dados.
-  const [transactions, accounts, categories, profile, budgetLimits] = await Promise.all([
+  const [transactions, accounts, categories, profileRow, budgetLimits] = await Promise.all([
     findTransactionsInRange(userId, previousMonthDate, endOfMonth(today)),
     findAccountBalances(userId),
     listCategories(userId),
     getProfile(userId),
     currentBudgetLimits(userId, currentMonth),
   ])
+
+  const profile = await requireProfile(userId, profileRow)
 
   const currentMonthTx = transactions.filter((t) => t.date >= currentMonth)
   const previousMonthTx = transactions.filter((t) => t.date < currentMonth)
@@ -61,14 +64,14 @@ export default async function DashboardPage() {
   const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.nome]))
   const categoryColors = Object.fromEntries(categories.map((c) => [c.id, c.cor]))
 
-  const currency = profile!.moedaBase
+  const currency = profile.moedaBase
 
   return (
     <div className="flex flex-col gap-7">
       <CabecalhoPagina
         titulo="Dashboard"
         subtitulo="Sua vida financeira em um lugar só"
-        nomeUsuario={profile!.nome}
+        nomeUsuario={profile.nome}
         email={session.user!.email ?? ''}
       />
 
