@@ -37,12 +37,14 @@ export function GoalItem({
   currency,
   onContribute,
   onComplete,
+  completing = false,
 }: {
   goal: GoalRow
   progress: GoalProgress
   currency: Currency
   onContribute: () => void
   onComplete: () => void
+  completing?: boolean
 }) {
   const color = goalColor(goal.id)
 
@@ -95,8 +97,8 @@ export function GoalItem({
 
       {!goal.completed && (
         <div className="mt-3.5 flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" onClick={onComplete}>
-            Marcar como concluída
+          <Button variant="ghost" onClick={onComplete} disabled={completing}>
+            {completing ? 'Concluindo…' : 'Marcar como concluída'}
           </Button>
           <Button variant="secondary" onClick={onContribute}>
             Registrar aporte

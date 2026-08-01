@@ -149,6 +149,38 @@ describe('GoalItem', () => {
     expect(onContribute).toHaveBeenCalledOnce()
   })
 
+  it('chama onComplete ao clicar em Marcar como concluída', () => {
+    const onComplete = vi.fn()
+    render(
+      <GoalItem
+        goal={goal()}
+        progress={progress()}
+        currency="BRL"
+        onContribute={noop}
+        onComplete={onComplete}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como concluída' }))
+
+    expect(onComplete).toHaveBeenCalledOnce()
+  })
+
+  it('desabilita o botão de concluir enquanto completing está true', () => {
+    render(
+      <GoalItem
+        goal={goal()}
+        progress={progress()}
+        currency="BRL"
+        onContribute={noop}
+        onComplete={noop}
+        completing
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Concluindo…' })).toBeDisabled()
+  })
+
   it('esconde as ações da meta concluída', () => {
     render(
       <GoalItem

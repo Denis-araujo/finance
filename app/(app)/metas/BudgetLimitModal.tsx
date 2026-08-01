@@ -29,6 +29,21 @@ export function BudgetLimitModal({
 
   if (!open) return null
 
+  // A `key` em MetasView.tsx só remonta quando a categoria muda — reabrir
+  // para "+ Definir limite" ou para a mesma categoria repete a instância, e
+  // sem reset() o formulário reapareceria com o valor e o erro da vez
+  // anterior.
+  function reset() {
+    setCategoryId(initialCategoryId ?? categories[0]?.id ?? '')
+    setAmount('')
+    setError(null)
+  }
+
+  function close() {
+    reset()
+    onClose()
+  }
+
   async function onSubmit() {
     setError(null)
 
@@ -49,7 +64,7 @@ export function BudgetLimitModal({
       }
 
       router.refresh()
-      onClose()
+      close()
     } catch {
       setError('Não foi possível salvar agora. Tente novamente.')
     } finally {
@@ -60,7 +75,7 @@ export function BudgetLimitModal({
   return (
     <div
       className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-5"
-      onClick={onClose}
+      onClick={close}
     >
       <div
         role="dialog"
@@ -100,7 +115,7 @@ export function BudgetLimitModal({
         )}
 
         <div className="mt-1 flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             Cancelar
           </Button>
           <Button onClick={onSubmit} disabled={submitting}>

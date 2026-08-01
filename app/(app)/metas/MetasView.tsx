@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 import { Button } from '@/components/ui/Button'
 import { Card, CardEyebrow } from '@/components/ui/Card'
@@ -48,10 +49,35 @@ export function MetasView({
   usages: BudgetUsage[]
   categories: Category[]
 }) {
+  const router = useRouter()
   const [newGoalOpen, setNewGoalOpen] = useState(false)
   const [contributionGoal, setContributionGoal] = useState<GoalRow | null>(null)
   const [limitOpen, setLimitOpen] = useState(false)
   const [limitCategoryId, setLimitCategoryId] = useState<string | null>(null)
+  const [completingGoalId, setCompletingGoalId] = useState<string | null>(null)
+  const [completeError, setCompleteError] = useState<string | null>(null)
+
+  // `metas/actions.ts` não embrulha as chamadas ao Prisma em try/catch — sem
+  // o catch aqui, uma falha viraria unhandled rejection no browser, e o
+  // `{ ok: false }` de "meta não encontrada" não teria como aparecer na
+  // tela. `completingGoalId` também trava o botão da meta durante o
+  // pedido, para o clique duplo não disparar duas conclusões.
+  async function handleComplete(goalId: string) {
+    setCompleteError(null)
+    setCompletingGoalId(goalId)
+    try {
+      const result = await finishGoal(goalId)
+      if (!result.ok) {
+        setCompleteError(result.error)
+        return
+      }
+      router.refresh()
+    } catch {
+      setCompleteError('Não foi possível concluir agora. Tente novamente.')
+    } finally {
+      setCompletingGoalId(null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-7">
@@ -78,6 +104,11 @@ export function MetasView({
 
       <section className="flex flex-col gap-3">
         <CardEyebrow>Suas metas</CardEyebrow>
+        {completeError && (
+          <div role="alert" className="text-[12.5px] text-danger">
+            {completeError}
+          </div>
+        )}
         {goals.length === 0 ? (
           <Card>
             <div className="py-8 text-center">
@@ -99,9 +130,8 @@ export function MetasView({
                 progress={progressById[goal.id]}
                 currency={currency}
                 onContribute={() => setContributionGoal(goal)}
-                // `revalidatePath('/metas')` na própria ação já redesenha a
-                // tela; o void evita promessa solta no handler.
-                onComplete={() => void finishGoal(goal.id)}
+                onComplete={() => void handleComplete(goal.id)}
+                completing={completingGoalId === goal.id}
               />
             ))}
           </div>
