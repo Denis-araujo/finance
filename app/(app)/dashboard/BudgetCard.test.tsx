@@ -33,6 +33,7 @@ describe('BudgetCard', () => {
   it('mostra gasto, disponível e limite', () => {
     render(<BudgetCard totals={totals()} currency="BRL" hasLimits />)
 
+    expect(screen.getByText('Orçamento do mês')).toBeInTheDocument()
     expect(screen.getByText('R$ 800,00')).toBeInTheDocument()
     expect(screen.getByText('R$ 1.200,00')).toBeInTheDocument()
     expect(screen.getByText('de R$ 2.000,00')).toBeInTheDocument()

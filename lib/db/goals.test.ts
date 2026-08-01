@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import {
@@ -31,6 +31,16 @@ describe('lib/db/goals (integração)', () => {
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { id: { in: [userA, userB] } } })
     await prisma.$disconnect()
+  })
+
+  // Mesmo achado da revisão que corrigiu lib/db/budgets.test.ts (:55): sem
+  // isso, 'não devolve meta de outro usuário' só passa porque roda antes dos
+  // testes que criam metas para userB, na ordem de declaração. Os testes de
+  // userA seguem construindo estado uns sobre os outros de propósito (ex.:
+  // "Sem prazo" criada aqui é reaproveitada em "marca a meta como
+  // concluída"), então a limpeza fica restrita a userB.
+  beforeEach(async () => {
+    await prisma.goal.deleteMany({ where: { userId: userB } })
   })
 
   it('apaga os aportes junto com a meta', async () => {

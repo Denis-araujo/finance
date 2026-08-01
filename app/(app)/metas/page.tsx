@@ -47,8 +47,7 @@ export default async function MetasPage() {
   const progressById = Object.fromEntries(progresses.map((p) => [p.goalId, p]))
   const overview = computeGoalsOverview(goalInputs, progresses)
 
-  const totalSaved = goals.reduce((sum, goal) => sum + goal.currentAmount, 0)
-  const series = computeGoalsSeries(totalSaved, contributions, today, SERIES_MONTHS)
+  const series = computeGoalsSeries(overview.totalSaved, contributions, today, SERIES_MONTHS)
 
   const usages = computeBudgetUsage(
     limits.map((limit) => ({ categoryId: limit.categoryId, monthlyAmount: limit.monthlyAmount })),

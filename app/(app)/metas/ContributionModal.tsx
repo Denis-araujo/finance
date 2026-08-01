@@ -34,6 +34,10 @@ export function ContributionModal({
 
   if (!open || goal === null) return null
 
+  // Ligação a uma const nova para o TypeScript carregar o estreitamento de
+  // `goal` (não-nulo) dentro do closure de onSubmit, sem precisar de `goal!`.
+  const g = goal
+
   // Sem `key` na Task 13, a instância deste modal persiste entre aberturas —
   // sem isso, reabrir para outra meta reaproveitaria valor e data do aporte
   // anterior, arriscando registrar o aporte na meta errada.
@@ -60,7 +64,7 @@ export function ContributionModal({
     setSubmitting(true)
     try {
       const result = await addGoalContribution({
-        goalId: goal!.id,
+        goalId: g.id,
         amount,
         date,
         currency,

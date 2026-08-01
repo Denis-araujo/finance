@@ -16,20 +16,29 @@ const currencySchema = z.enum(['BRL', 'USD', 'EUR', 'GBP'])
 const newGoalSchema = z.object({
   name: z.string().trim().min(1, { message: 'Informe um nome para a meta.' }),
   targetAmount: z.string().min(1, { message: 'Informe um valor maior que zero.' }),
-  // Vazio = meta sem prazo; o resto vem de <input type="month">.
-  deadline: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}$/)]),
+  // Vazio = meta sem prazo; o resto vem de <input type="month">. Mês em
+  // intervalo fechado (01–12): sem isso "2026-13" passaria na regex e
+  // rolaria para jan/2027 dentro do Date.UTC de parseMonth.
+  deadline: z.union([
+    z.literal(''),
+    z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Informe um prazo válido.' }),
+  ]),
   currency: currencySchema,
 })
 
 const contributionSchema = z.object({
-  goalId: z.string().min(1),
+  goalId: z.string().min(1, { message: 'Meta não informada.' }),
   amount: z.string().min(1, { message: 'Informe um valor maior que zero.' }),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Informe uma data válida.' }),
+  // Mesmo cuidado do deadline acima: mês (01–12) e dia (01–31) em intervalo
+  // fechado, para não rolar para um dia/mês adjacente.
+  date: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, {
+    message: 'Informe uma data válida.',
+  }),
   currency: currencySchema,
 })
 
 const budgetLimitSchema = z.object({
-  categoryId: z.string().min(1),
+  categoryId: z.string().min(1, { message: 'Selecione uma categoria.' }),
   amount: z.string(),
   currency: currencySchema,
 })

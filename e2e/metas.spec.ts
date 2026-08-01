@@ -1,12 +1,4 @@
 import { test, expect, type Page } from '@playwright/test'
-import { PrismaClient } from '@prisma/client'
-import { PrismaPg } from '@prisma/adapter-pg'
-
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({
-    connectionString: 'postgresql://echo:echo_local@localhost:5432/echo_test?schema=public',
-  }),
-})
 
 function uniqueEmail() {
   return `teste-metas-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
@@ -31,10 +23,6 @@ async function signUpAndOnboard(page: Page, email: string) {
   await page.getByRole('button', { name: 'Ir para o Dashboard' }).click()
   await expect(page).toHaveURL('/dashboard')
 }
-
-test.afterAll(async () => {
-  await prisma.$disconnect()
-})
 
 test('cria a primeira meta e registra um aporte', async ({ page }) => {
   const email = uniqueEmail()
