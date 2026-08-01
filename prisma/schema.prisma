@@ -272,9 +272,25 @@ model Goal {
   concluida  Boolean   @default(false)
   criadoEm   DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contributions GoalContribution[]
 
   @@index([userId])
+}
+
+/// Ledger de aportes. `Goal.valorAtual` continua sendo o campo mantido — o
+/// ledger existe para dar ritmo mensal e histórico, não para ser somado a
+/// cada leitura (ver spec, decisão 2).
+model GoalContribution {
+  id       String   @id @default(cuid())
+  goalId   String
+  valor    Int      // centavos, sempre positivo
+  data     DateTime
+  criadoEm DateTime @default(now())
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId])
 }
 
 model CategoryRule {
