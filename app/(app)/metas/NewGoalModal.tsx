@@ -29,6 +29,21 @@ export function NewGoalModal({
 
   if (!open) return null
 
+  // Sem `key` na Task 13, a instância deste modal persiste entre aberturas —
+  // sem isso, reabrir mostraria os dados da meta criada (ou descartada) da
+  // vez anterior.
+  function reset() {
+    setName('')
+    setTargetAmount('')
+    setDeadline('')
+    setError(null)
+  }
+
+  function close() {
+    reset()
+    onClose()
+  }
+
   async function onSubmit() {
     setError(null)
 
@@ -56,7 +71,7 @@ export function NewGoalModal({
       }
 
       router.refresh()
-      onClose()
+      close()
     } catch {
       setError('Não foi possível criar agora. Tente novamente.')
     } finally {
@@ -67,7 +82,7 @@ export function NewGoalModal({
   return (
     <div
       className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-5"
-      onClick={onClose}
+      onClick={close}
     >
       <div
         role="dialog"
@@ -103,7 +118,7 @@ export function NewGoalModal({
         )}
 
         <div className="mt-1 flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             Cancelar
           </Button>
           <Button onClick={onSubmit} disabled={submitting}>

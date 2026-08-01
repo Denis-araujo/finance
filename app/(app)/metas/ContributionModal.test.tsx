@@ -19,6 +19,17 @@ const GOAL: GoalRow = {
   createdAt: new Date('2026-01-01T00:00:00Z'),
 }
 
+const GOAL_B: GoalRow = {
+  id: 'goal-2',
+  name: 'Viagem',
+  icon: null,
+  targetAmount: 300_000,
+  currentAmount: 50_000,
+  deadline: null,
+  completed: false,
+  createdAt: new Date('2026-01-01T00:00:00Z'),
+}
+
 const TODAY = new Date('2026-07-15T00:00:00Z')
 
 beforeEach(() => {
@@ -76,5 +87,49 @@ describe('ContributionModal', () => {
       'A data do aporte não pode ser futura.',
     )
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('limpa os campos ao fechar e reabrir com outra meta', () => {
+    const onClose = vi.fn()
+    const { rerender } = render(
+      <ContributionModal open onClose={onClose} goal={GOAL} currency="BRL" today={TODAY} />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '500,00' } })
+    fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-07-10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    rerender(
+      <ContributionModal open={false} onClose={onClose} goal={null} currency="BRL" today={TODAY} />,
+    )
+    rerender(
+      <ContributionModal open onClose={onClose} goal={GOAL_B} currency="BRL" today={TODAY} />,
+    )
+
+    expect(screen.getByText(/Viagem/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('0,00')).toHaveValue('')
+    expect(screen.getByLabelText('Data')).toHaveValue('2026-07-15')
+  })
+
+  it('limpa os campos após registrar o aporte com sucesso', async () => {
+    const onClose = vi.fn()
+    const { rerender } = render(
+      <ContributionModal open onClose={onClose} goal={GOAL} currency="BRL" today={TODAY} />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '500,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+
+    rerender(
+      <ContributionModal open={false} onClose={onClose} goal={null} currency="BRL" today={TODAY} />,
+    )
+    rerender(
+      <ContributionModal open onClose={onClose} goal={GOAL} currency="BRL" today={TODAY} />,
+    )
+
+    expect(screen.getByPlaceholderText('0,00')).toHaveValue('')
+    expect(screen.getByLabelText('Data')).toHaveValue('2026-07-15')
   })
 })

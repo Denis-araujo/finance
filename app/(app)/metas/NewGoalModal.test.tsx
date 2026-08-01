@@ -59,4 +59,36 @@ describe('NewGoalModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Informe um nome para a meta.')
     expect(addGoal).not.toHaveBeenCalled()
   })
+
+  it('limpa os campos ao cancelar e reabrir', () => {
+    const onClose = vi.fn()
+    const { rerender } = render(<NewGoalModal open onClose={onClose} currency="BRL" />)
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Reserva de emergência'), { target: { value: 'Viagem' } })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '12000,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    rerender(<NewGoalModal open={false} onClose={onClose} currency="BRL" />)
+    rerender(<NewGoalModal open onClose={onClose} currency="BRL" />)
+
+    expect(screen.getByPlaceholderText('Ex: Reserva de emergência')).toHaveValue('')
+    expect(screen.getByPlaceholderText('0,00')).toHaveValue('')
+  })
+
+  it('limpa os campos após criar a meta com sucesso', async () => {
+    const onClose = vi.fn()
+    const { rerender } = render(<NewGoalModal open onClose={onClose} currency="BRL" />)
+
+    fireEvent.change(screen.getByPlaceholderText('Ex: Reserva de emergência'), { target: { value: 'Viagem' } })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '12000,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+
+    rerender(<NewGoalModal open={false} onClose={onClose} currency="BRL" />)
+    rerender(<NewGoalModal open onClose={onClose} currency="BRL" />)
+
+    expect(screen.getByPlaceholderText('Ex: Reserva de emergência')).toHaveValue('')
+    expect(screen.getByPlaceholderText('0,00')).toHaveValue('')
+  })
 })
