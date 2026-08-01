@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { CategoryLimits } from './CategoryLimits'
 import type { Category } from '@/lib/db/categories'
 import type { BudgetUsage } from '@/lib/finance/budgets'
