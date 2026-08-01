@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { currentBudgetLimits, setBudgetLimit } from './budgets'
@@ -11,13 +11,16 @@ const prisma = new PrismaClient({
   }),
 })
 
+const MAIO = new Date('2026-05-01T00:00:00Z')
 const JUNHO = new Date('2026-06-01T00:00:00Z')
 const JULHO = new Date('2026-07-01T00:00:00Z')
+const SETEMBRO = new Date('2026-09-01T00:00:00Z')
 
 describe('lib/db/budgets (integração)', () => {
   let userA: string
   let userB: string
   let categoryA: string
+  let categoryA2: string
   let categoryB: string
 
   beforeAll(async () => {
@@ -31,6 +34,11 @@ describe('lib/db/budgets (integração)', () => {
     })
     categoryA = catA.id
 
+    const catA2 = await prisma.category.create({
+      data: { userId: userA, nome: 'Transporte', icone: '🚗', cor: 'oklch(58% 0.16 250)', tipo: 'DESPESA' },
+    })
+    categoryA2 = catA2.id
+
     const catB = await prisma.category.create({
       data: { userId: userB, nome: 'Alimentação', icone: '🍽️', cor: 'oklch(58% 0.16 25)', tipo: 'DESPESA' },
     })
@@ -40,6 +48,12 @@ describe('lib/db/budgets (integração)', () => {
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { id: { in: [userA, userB] } } })
     await prisma.$disconnect()
+  })
+
+  // Cada teste grava o próprio estado; sem isso os casos ficam acoplados à
+  // ordem de execução do describe (achado da revisão da Task 7).
+  beforeEach(async () => {
+    await prisma.budget.deleteMany({ where: { userId: { in: [userA, userB] } } })
   })
 
   it('devolve lista vazia quando não há limite nenhum', async () => {
@@ -57,6 +71,7 @@ describe('lib/db/budgets (integração)', () => {
   })
 
   it('gravar duas vezes no mesmo mês atualiza a linha, sem violar o unique', async () => {
+    await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JULHO, monthlyAmount: 80_000 })
     await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JULHO, monthlyAmount: 95_000 })
 
     const limits = await currentBudgetLimits(userA, JULHO)
@@ -67,7 +82,6 @@ describe('lib/db/budgets (integração)', () => {
 
   it('usa o limite do mês anterior quando o mês corrente não tem linha', async () => {
     await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JUNHO, monthlyAmount: 50_000 })
-    await prisma.budget.deleteMany({ where: { userId: userA, mesReferencia: JULHO } })
 
     const limits = await currentBudgetLimits(userA, JULHO)
 
@@ -75,22 +89,36 @@ describe('lib/db/budgets (integração)', () => {
   })
 
   it('não grava linha nova ao usar o fallback', async () => {
+    await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JUNHO, monthlyAmount: 50_000 })
+
     await currentBudgetLimits(userA, JULHO)
 
     expect(await prisma.budget.count({ where: { userId: userA, mesReferencia: JULHO } })).toBe(0)
   })
 
   it('ignora limites de meses futuros', async () => {
-    await setBudgetLimit({
-      userId: userA,
-      categoryId: categoryA,
-      month: new Date('2026-09-01T00:00:00Z'),
-      monthlyAmount: 999_999,
-    })
+    await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JUNHO, monthlyAmount: 50_000 })
+    await setBudgetLimit({ userId: userA, categoryId: categoryA, month: SETEMBRO, monthlyAmount: 999_999 })
 
     const limits = await currentBudgetLimits(userA, JULHO)
 
     expect(limits[0].monthlyAmount).toBe(50_000)
+  })
+
+  it('cada categoria usa o fallback da sua própria história', async () => {
+    await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JUNHO, monthlyAmount: 50_000 })
+    await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JULHO, monthlyAmount: 80_000 })
+    await setBudgetLimit({ userId: userA, categoryId: categoryA2, month: MAIO, monthlyAmount: 30_000 })
+
+    const limits = await currentBudgetLimits(userA, JULHO)
+
+    expect(limits).toHaveLength(2)
+    expect(limits).toEqual(
+      expect.arrayContaining([
+        { categoryId: categoryA, monthlyAmount: 80_000, month: JULHO },
+        { categoryId: categoryA2, monthlyAmount: 30_000, month: MAIO },
+      ]),
+    )
   })
 
   it('recusa gravar limite em categoria de outro usuário', async () => {
@@ -102,6 +130,8 @@ describe('lib/db/budgets (integração)', () => {
   })
 
   it('não devolve limite de outro usuário', async () => {
+    await setBudgetLimit({ userId: userA, categoryId: categoryA, month: JULHO, monthlyAmount: 80_000 })
+
     expect(await currentBudgetLimits(userB, JULHO)).toEqual([])
   })
 })
