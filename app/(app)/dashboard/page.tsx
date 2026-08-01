@@ -2,11 +2,13 @@ import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
 import { listCategories } from '@/lib/db/categories'
 import { findTransactionsInRange, findAccountBalances } from '@/lib/db/reports'
+import { currentBudgetLimits } from '@/lib/db/budgets'
 import { todayLocal } from '@/lib/utils/todayLocal'
 import { startOfMonth, endOfMonth, previousMonth } from '@/lib/finance/period'
 import { computeNetWorth } from '@/lib/finance/netWorth'
 import { computeWeeklySeries } from '@/lib/finance/series'
 import { compareCategories } from '@/lib/finance/categoryStats'
+import { computeBudgetUsage, computeBudgetTotals } from '@/lib/finance/budgets'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 import { CardEyebrow } from '@/components/ui/Card'
 import { SummaryCard } from './SummaryCard'
@@ -31,11 +33,12 @@ export default async function DashboardPage() {
 
   // Uma consulta só cobre os dois meses; separar em duas iria ao banco duas
   // vezes para os mesmos dados.
-  const [transactions, accounts, categories, profile] = await Promise.all([
+  const [transactions, accounts, categories, profile, budgetLimits] = await Promise.all([
     findTransactionsInRange(userId, previousMonthDate, endOfMonth(today)),
     findAccountBalances(userId),
     listCategories(userId),
     getProfile(userId),
+    currentBudgetLimits(userId, currentMonth),
   ])
 
   const currentMonthTx = transactions.filter((t) => t.date >= currentMonth)
@@ -44,6 +47,16 @@ export default async function DashboardPage() {
   const netWorth = computeNetWorth(accounts)
   const weeklySeries = computeWeeklySeries(currentMonthTx, currentMonth)
   const categoryComparison = compareCategories(currentMonthTx, previousMonthTx)
+
+  // Só as transações do mês corrente entram no orçamento do mês.
+  const budgetUsages = computeBudgetUsage(
+    budgetLimits.map((limit) => ({
+      categoryId: limit.categoryId,
+      monthlyAmount: limit.monthlyAmount,
+    })),
+    currentMonthTx,
+  )
+  const budgetTotals = computeBudgetTotals(budgetUsages)
 
   const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.nome]))
   const categoryColors = Object.fromEntries(categories.map((c) => [c.id, c.cor]))
@@ -78,7 +91,11 @@ export default async function DashboardPage() {
             breakdown={netWorth.byInstitution}
           />
         </div>
-        <BudgetCard />
+        <BudgetCard
+          totals={budgetTotals}
+          currency={currency}
+          hasLimits={budgetUsages.length > 0}
+        />
       </section>
 
       <section className="flex flex-col gap-3">
