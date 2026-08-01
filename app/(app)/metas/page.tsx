@@ -1,5 +1,84 @@
-import { EmConstrucao } from '@/components/layout/EmConstrucao'
+import { auth } from '@/lib/auth'
+import { getProfile } from '@/lib/db/profile'
+import { listCategories } from '@/lib/db/categories'
+import { listGoals, listContributions } from '@/lib/db/goals'
+import { currentBudgetLimits } from '@/lib/db/budgets'
+import { findTransactionsInRange } from '@/lib/db/reports'
+import { todayLocal } from '@/lib/utils/todayLocal'
+import { startOfMonth, endOfMonth, lastNMonths } from '@/lib/finance/period'
+import { computeGoalProgress, computeGoalsOverview } from '@/lib/finance/goals'
+import { computeGoalsSeries } from '@/lib/finance/goalSeries'
+import { computeBudgetUsage } from '@/lib/finance/budgets'
+import { MetasView } from './MetasView'
 
-export default function MetasPage() {
-  return <EmConstrucao titulo="Metas" />
+const SERIES_MONTHS = 6
+/** Quantas metas aparecem em "Próximas conquistas", como no design. */
+const TOP_GOALS = 2
+
+export default async function MetasPage() {
+  const session = (await auth())!
+  const userId = session.user!.id!
+
+  const today = todayLocal()
+  const currentMonth = startOfMonth(today)
+  const seriesStart = lastNMonths(today, SERIES_MONTHS)[0]
+
+  const [goals, contributions, limits, categories, transactions, profile] = await Promise.all([
+    listGoals(userId),
+    // A janela da série é a mesma que a reconstrução para trás precisa.
+    listContributions(userId, seriesStart),
+    currentBudgetLimits(userId, currentMonth),
+    listCategories(userId),
+    findTransactionsInRange(userId, currentMonth, endOfMonth(today)),
+    getProfile(userId),
+  ])
+
+  const goalInputs = goals.map((goal) => ({
+    id: goal.id,
+    name: goal.name,
+    targetAmount: goal.targetAmount,
+    currentAmount: goal.currentAmount,
+    deadline: goal.deadline,
+    completed: goal.completed,
+    createdAt: goal.createdAt,
+  }))
+
+  const progresses = goalInputs.map((goal) => computeGoalProgress(goal, contributions, today))
+  const progressById = Object.fromEntries(progresses.map((p) => [p.goalId, p]))
+  const overview = computeGoalsOverview(goalInputs, progresses)
+
+  const totalSaved = goals.reduce((sum, goal) => sum + goal.currentAmount, 0)
+  const series = computeGoalsSeries(totalSaved, contributions, today, SERIES_MONTHS)
+
+  const usages = computeBudgetUsage(
+    limits.map((limit) => ({ categoryId: limit.categoryId, monthlyAmount: limit.monthlyAmount })),
+    transactions,
+  )
+
+  const topGoals = goals
+    .filter((goal) => progressById[goal.id].status !== 'concluida')
+    .sort((a, b) => progressById[b.id].pct - progressById[a.id].pct)
+    .slice(0, TOP_GOALS)
+    .map((goal) => ({ goal, progress: progressById[goal.id] }))
+
+  const nextAchievementName = overview.nextAchievement
+    ? (goals.find((goal) => goal.id === overview.nextAchievement!.goalId)?.name ?? null)
+    : null
+
+  return (
+    <MetasView
+      nomeUsuario={profile!.nome}
+      email={session.user!.email ?? ''}
+      currency={profile!.moedaBase}
+      today={today}
+      goals={goals}
+      progressById={progressById}
+      overview={overview}
+      nextAchievementName={nextAchievementName}
+      series={series}
+      topGoals={topGoals}
+      usages={usages}
+      categories={categories.filter((category) => category.tipo === 'DESPESA')}
+    />
+  )
 }
