@@ -1,3 +1,8 @@
+# Fixa o nome do projeto. Sem isto o compose o deriva do nome da pasta, e
+# cada rename do diretório passa a apontar para um volume novo e vazio — o
+# banco de desenvolvimento "some" sem nada ter sido apagado.
+name: echo
+
 services:
   db:
     image: postgres:16-alpine

@@ -266,8 +266,8 @@ describe('computeGoalProgress — progresso', () => {
 
 describe('computeGoalProgress — ritmo', () => {
   it('faz a média dos 3 meses completos anteriores', () => {
-    // Abril fica fora da janela; maio, junho e julho-parcial entram na conta
-    // só onde devem: 30.000 em abr (fora), 30.000 em mai, 60.000 em jun.
+    // Para julho, os 3 meses completos anteriores são abril, maio e junho —
+    // os três entram na soma. Julho, pela metade, fica de fora.
     const progress = computeGoalProgress(
       goal(),
       [
@@ -278,8 +278,8 @@ describe('computeGoalProgress — ritmo', () => {
       TODAY,
     )
 
-    // (0 + 30.000 + 60.000) / 3 meses = 30.000
-    expect(progress.monthlyPace).toBe(30_000)
+    // (30.000 + 30.000 + 60.000) / 3 meses = 40.000
+    expect(progress.monthlyPace).toBe(40_000)
   })
 
   it('ignora os aportes do mês corrente, que ainda está pela metade', () => {
@@ -335,12 +335,12 @@ describe('computeGoalProgress — previsão', () => {
     // Faltam 60.000 com ritmo de 25.000/mês: 2,4 meses viram 3.
     const progress = computeGoalProgress(
       goal(),
-      [contribution('2026-04-10', 75_000), contribution('2026-05-10', 75_000), contribution('2026-06-10', 75_000)],
+      [contribution('2026-04-10', 25_000), contribution('2026-05-10', 25_000), contribution('2026-06-10', 25_000)],
       TODAY,
     )
 
-    expect(progress.monthlyPace).toBe(50_000)
-    expect(progress.forecast).toEqual(new Date('2026-09-01T00:00:00Z'))
+    expect(progress.monthlyPace).toBe(25_000)
+    expect(progress.forecast).toEqual(new Date('2026-10-01T00:00:00Z'))
   })
 
   it('atravessa a virada de ano', () => {
@@ -568,7 +568,7 @@ git commit -m "feat: adiciona progresso, ritmo, previsão e status de meta"
 
 ---
 
-## Task 2b: KPIs do topo da tela de Metas
+## Task 3: KPIs do topo da tela de Metas
 
 **Files:**
 - Modify: `lib/finance/goals.ts`
@@ -734,7 +734,7 @@ git commit -m "feat: adiciona os KPIs do topo da tela de Metas"
 
 ---
 
-## Task 3: Série acumulada de 6 meses
+## Task 4: Série acumulada de 6 meses
 
 **Files:**
 - Create: `lib/finance/goalSeries.ts`
@@ -914,7 +914,7 @@ git commit -m "feat: adiciona a série acumulada de metas dos últimos 6 meses"
 
 ---
 
-## Task 4: Uso de orçamento por categoria
+## Task 5: Uso de orçamento por categoria
 
 **Files:**
 - Create: `lib/finance/budgets.ts`
@@ -1169,7 +1169,7 @@ git commit -m "feat: adiciona o cálculo de uso de orçamento por categoria"
 
 ---
 
-## Task 5: Consultas e escrita de metas
+## Task 6: Consultas e escrita de metas
 
 **Files:**
 - Create: `lib/db/goals.ts`
@@ -1499,7 +1499,7 @@ git commit -m "feat: adiciona consultas e escrita de metas e aportes"
 
 ---
 
-## Task 6: Consultas e escrita de limites de orçamento
+## Task 7: Consultas e escrita de limites de orçamento
 
 **Files:**
 - Create: `lib/db/budgets.ts`
@@ -1727,14 +1727,14 @@ git commit -m "feat: adiciona limites de orçamento com fallback entre meses"
 
 ---
 
-## Task 7: Server Actions de metas e orçamento
+## Task 8: Server Actions de metas e orçamento
 
 **Files:**
 - Create: `app/(app)/metas/actions.ts`
 - Test: `app/(app)/metas/actions.test.ts`
 
 **Interfaces:**
-- Consumes: `createGoal`, `addContribution`, `completeGoal` (Task 5); `setBudgetLimit` (Task 6); `parseMoney` de `lib/finance/money.ts`; `todayLocal` de `lib/utils/todayLocal.ts`
+- Consumes: `createGoal`, `addContribution`, `completeGoal` (Task 6); `setBudgetLimit` (Task 7); `parseMoney` de `lib/finance/money.ts`; `todayLocal` de `lib/utils/todayLocal.ts`
 - Produces:
   - `type ActionResult = { ok: true } | { ok: false; error: string }`
   - `addGoal(data: { name: string; targetAmount: string; deadline: string; currency: Currency }): Promise<ActionResult>`
@@ -2123,7 +2123,7 @@ git commit -m "feat: adiciona as Server Actions de metas e limites"
 
 ---
 
-## Task 8: Paleta de cores das metas
+## Task 9: Paleta de cores das metas
 
 **Files:**
 - Create: `app/(app)/metas/goalColors.ts`
@@ -2213,14 +2213,14 @@ git commit -m "feat: adiciona a paleta determinística de cores de meta"
 
 ---
 
-## Task 9: Card da meta e KPIs do topo
+## Task 10: Card da meta e KPIs do topo
 
 **Files:**
 - Create: `app/(app)/metas/GoalItem.tsx`, `app/(app)/metas/GoalsSummary.tsx`
 - Test: `app/(app)/metas/GoalItem.test.tsx`
 
 **Interfaces:**
-- Consumes: `GoalRow` (Task 5); `GoalProgress`, `GoalsOverview` (Tasks 2 e 2b); `goalColor` (Task 8); `formatMoney` de `lib/finance/money.ts`; `monthLabel` de `lib/finance/period.ts`
+- Consumes: `GoalRow` (Task 6); `GoalProgress`, `GoalsOverview` (Tasks 2 e 3); `goalColor` (Task 9); `formatMoney` de `lib/finance/money.ts`; `monthLabel` de `lib/finance/period.ts`
 - Produces:
   - `<GoalItem goal={GoalRow} progress={GoalProgress} currency={Currency} onContribute={() => void} onComplete={() => void} />`
   - `<GoalsSummary overview={GoalsOverview} nextAchievementName={string | null} currency={Currency} />`
@@ -2233,8 +2233,7 @@ Criar `app/(app)/metas/GoalItem.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { GoalItem } from './GoalItem'
 import type { GoalRow } from '@/lib/db/goals'
 import type { GoalProgress } from '@/lib/finance/goals'
@@ -2379,7 +2378,7 @@ describe('GoalItem', () => {
       />,
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar aporte' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar aporte' }))
 
     expect(onContribute).toHaveBeenCalledOnce()
   })
@@ -2592,14 +2591,14 @@ git commit -m "feat: adiciona o card de meta e os KPIs do topo"
 
 ---
 
-## Task 10: Evolução, próximas conquistas, limites e recomendações
+## Task 11: Evolução, próximas conquistas, limites e recomendações
 
 **Files:**
 - Create: `app/(app)/metas/GoalsEvolution.tsx`, `app/(app)/metas/UpcomingAchievements.tsx`, `app/(app)/metas/CategoryLimits.tsx`, `app/(app)/metas/EchoRecommendations.tsx`
 - Test: `app/(app)/metas/CategoryLimits.test.tsx`
 
 **Interfaces:**
-- Consumes: `GoalsMonthlyPoint` (Task 3); `BudgetUsage` (Task 4); `AreaChart` de `components/charts/AreaChart.tsx`; `Category` de `lib/db/categories.ts`
+- Consumes: `GoalsMonthlyPoint` (Task 4); `BudgetUsage` (Task 5); `AreaChart` de `components/charts/AreaChart.tsx`; `Category` de `lib/db/categories.ts`
 - Produces:
   - `<GoalsEvolution points={GoalsMonthlyPoint[]} currency={Currency} />`
   - `<UpcomingAchievements items={Array<{ goal: GoalRow; progress: GoalProgress }>} currency={Currency} />`
@@ -2612,8 +2611,7 @@ Criar `app/(app)/metas/CategoryLimits.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { CategoryLimits } from './CategoryLimits'
 import type { Category } from '@/lib/db/categories'
 import type { BudgetUsage } from '@/lib/finance/budgets'
@@ -2701,7 +2699,7 @@ describe('CategoryLimits', () => {
       />,
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Editar limite de Alimentação' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Editar limite de Alimentação' }))
 
     expect(onEdit).toHaveBeenCalledWith('cat-1')
   })
@@ -2961,14 +2959,14 @@ git commit -m "feat: adiciona evolução, próximas conquistas, limites e painel
 
 ---
 
-## Task 11: Os três modais
+## Task 12: Os três modais
 
 **Files:**
 - Create: `app/(app)/metas/NewGoalModal.tsx`, `app/(app)/metas/ContributionModal.tsx`, `app/(app)/metas/BudgetLimitModal.tsx`
 - Test: `app/(app)/metas/NewGoalModal.test.tsx`, `app/(app)/metas/ContributionModal.test.tsx`
 
 **Interfaces:**
-- Consumes: `addGoal`, `addGoalContribution`, `saveBudgetLimit` (Task 7); `Button`, `Input`; `parseMoney`
+- Consumes: `addGoal`, `addGoalContribution`, `saveBudgetLimit` (Task 8); `Button`, `Input`; `parseMoney`
 - Produces:
   - `<NewGoalModal open={boolean} onClose={() => void} currency={Currency} />`
   - `<ContributionModal open={boolean} onClose={() => void} goal={GoalRow | null} currency={Currency} today={Date} />`
@@ -2980,8 +2978,7 @@ Criar `app/(app)/metas/NewGoalModal.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('./actions', () => ({ addGoal: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
@@ -3005,9 +3002,11 @@ describe('NewGoalModal', () => {
     const onClose = vi.fn()
     render(<NewGoalModal open onClose={onClose} currency="BRL" />)
 
-    await userEvent.type(screen.getByPlaceholderText('Ex: Reserva de emergência'), 'Viagem')
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '12000,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+    fireEvent.change(screen.getByPlaceholderText('Ex: Reserva de emergência'), { target: { value: 'Viagem' } })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '12000,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
 
     expect(addGoal).toHaveBeenCalledWith({
       name: 'Viagem',
@@ -3015,7 +3014,6 @@ describe('NewGoalModal', () => {
       deadline: '',
       currency: 'BRL',
     })
-    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('mostra o erro do servidor e não fecha', async () => {
@@ -3023,9 +3021,9 @@ describe('NewGoalModal', () => {
     const onClose = vi.fn()
     render(<NewGoalModal open onClose={onClose} currency="BRL" />)
 
-    await userEvent.type(screen.getByPlaceholderText('Ex: Reserva de emergência'), 'Viagem')
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '10,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+    fireEvent.change(screen.getByPlaceholderText('Ex: Reserva de emergência'), { target: { value: 'Viagem' } })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '10,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Informe um valor maior que zero.')
     expect(onClose).not.toHaveBeenCalled()
@@ -3034,8 +3032,8 @@ describe('NewGoalModal', () => {
   it('valida nome vazio antes de chamar o servidor', async () => {
     render(<NewGoalModal open onClose={() => {}} currency="BRL" />)
 
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '100,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '100,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Informe um nome para a meta.')
     expect(addGoal).not.toHaveBeenCalled()
@@ -3047,8 +3045,7 @@ Criar `app/(app)/metas/ContributionModal.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { GoalRow } from '@/lib/db/goals'
 
 vi.mock('./actions', () => ({ addGoalContribution: vi.fn() }))
@@ -3097,8 +3094,10 @@ describe('ContributionModal', () => {
     const onClose = vi.fn()
     render(<ContributionModal open onClose={onClose} goal={GOAL} currency="BRL" today={TODAY} />)
 
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '500,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '500,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
 
     expect(addGoalContribution).toHaveBeenCalledWith({
       goalId: 'goal-1',
@@ -3106,7 +3105,6 @@ describe('ContributionModal', () => {
       date: '2026-07-15',
       currency: 'BRL',
     })
-    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('mostra o erro do servidor e não fecha', async () => {
@@ -3117,8 +3115,8 @@ describe('ContributionModal', () => {
     const onClose = vi.fn()
     render(<ContributionModal open onClose={onClose} goal={GOAL} currency="BRL" today={TODAY} />)
 
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '500,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '500,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'A data do aporte não pode ser futura.',
@@ -3507,14 +3505,14 @@ git commit -m "feat: adiciona os modais de nova meta, aporte e limite"
 
 ---
 
-## Task 12: A tela de Metas
+## Task 13: A tela de Metas
 
 **Files:**
 - Create: `app/(app)/metas/MetasView.tsx`
 - Modify: `app/(app)/metas/page.tsx` (hoje só um `<EmConstrucao />`)
 
 **Interfaces:**
-- Consumes: tudo das Tasks 2–11
+- Consumes: tudo das Tasks 2–12
 - Produces: rota `/metas` funcional
 
 - [ ] **Step 1: Escrever a composição da página**
@@ -3807,7 +3805,7 @@ git commit -m "feat: monta a tela de Metas com progresso, evolução e limites"
 
 ---
 
-## Task 13: Ligar o card "Orçamento do mês" do Dashboard
+## Task 14: Ligar o card "Orçamento do mês" do Dashboard
 
 **Files:**
 - Modify: `app/(app)/dashboard/BudgetCard.tsx`
@@ -3815,7 +3813,7 @@ git commit -m "feat: monta a tela de Metas com progresso, evolução e limites"
 - Test: `app/(app)/dashboard/BudgetCard.test.tsx`
 
 **Interfaces:**
-- Consumes: `computeBudgetUsage`, `computeBudgetTotals` (Task 4); `currentBudgetLimits` (Task 6)
+- Consumes: `computeBudgetUsage`, `computeBudgetTotals` (Task 5); `currentBudgetLimits` (Task 7)
 - Produces: `<BudgetCard totals={BudgetTotals} currency={Currency} hasLimits={boolean} />`
 
 - [ ] **Step 1: Escrever os testes que falham**
@@ -3824,7 +3822,7 @@ Criar `app/(app)/dashboard/BudgetCard.test.tsx`:
 
 ```tsx
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BudgetCard } from './BudgetCard'
 import type { BudgetTotals } from '@/lib/finance/budgets'
 
@@ -4027,7 +4025,7 @@ git commit -m "feat: liga o card Orçamento do mês do Dashboard ao Budget"
 
 ---
 
-## Task 14: E2E de Metas e orçamento
+## Task 15: E2E de Metas e orçamento
 
 **Files:**
 - Create: `e2e/metas.spec.ts`

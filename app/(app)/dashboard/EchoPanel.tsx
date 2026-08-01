@@ -1,8 +1,9 @@
 import { Card, CardTitle } from '@/components/ui/Card'
 
 /**
- * Placeholder desabilitado: os insights são do Sub-projeto 6. Ver BudgetCard
- * para a razão de renderizar o bloco em vez de omiti-lo.
+ * Placeholder desabilitado: os insights são do Sub-projeto 6. Mesmo padrão
+ * da aba "Regras automáticas", desabilitada durante o Sub-projeto 1 —
+ * mantém o layout do design fiel desde já e sinaliza que o espaço tem dono.
  */
 export function EchoPanel() {
   return (

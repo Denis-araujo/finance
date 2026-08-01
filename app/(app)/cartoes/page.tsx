@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth'
 import { getProfile } from '@/lib/db/profile'
+import { requireProfile } from '../requireProfile'
 import { listAccounts } from '@/lib/db/accounts'
 import { listCreditCards } from '@/lib/db/creditCards'
 import { listInstallments } from '@/lib/db/installments'
@@ -16,12 +17,14 @@ export default async function CartoesPage() {
 
   const today = todayLocal()
 
-  const [cards, installmentRows, accounts, profile] = await Promise.all([
+  const [cards, installmentRows, accounts, profileRow] = await Promise.all([
     listCreditCards(userId),
     listInstallments(userId),
     listAccounts(userId),
     getProfile(userId),
   ])
+
+  const profile = await requireProfile(userId, profileRow)
 
   // Uma consulta só cobre todas as janelas: a mais antiga entre os ciclos
   // abertos até hoje. Consultar por cartão iria ao banco N vezes.
@@ -70,9 +73,9 @@ export default async function CartoesPage() {
 
   return (
     <CardsView
-      nomeUsuario={profile!.nome}
+      nomeUsuario={profile.nome}
       email={session.user!.email ?? ''}
-      currency={profile!.moedaBase}
+      currency={profile.moedaBase}
       today={today}
       cards={cards}
       summaries={summaries}

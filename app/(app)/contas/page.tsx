@@ -2,6 +2,7 @@ import { auth } from '@/lib/auth'
 import { listAccounts } from '@/lib/db/accounts'
 import { listTransactions } from '@/lib/db/transactions'
 import { getProfile } from '@/lib/db/profile'
+import { requireProfile } from '../requireProfile'
 import { formatMoney } from '@/lib/finance/money'
 import { computeTotals, isSameMonth } from '@/lib/finance/transactions'
 import { todayLocal } from '@/lib/utils/todayLocal'
@@ -12,13 +13,15 @@ export default async function ContasPage() {
   const sessao = (await auth())!
   const userId = sessao.user!.id!
 
-  const [contas, transacoes, perfil] = await Promise.all([
+  const [contas, transacoes, perfilRow] = await Promise.all([
     listAccounts(userId),
     listTransactions(userId),
     getProfile(userId),
   ])
 
-  const moedaBase = perfil!.moedaBase
+  const perfil = await requireProfile(userId, perfilRow)
+
+  const moedaBase = perfil.moedaBase
   const today = todayLocal()
   const totaisDoMes = computeTotals(transacoes.filter((t) => isSameMonth(t.data, today)))
   const saldoConsolidado = contas.reduce((soma, conta) => soma + conta.saldoAtual, 0)
@@ -28,7 +31,7 @@ export default async function ContasPage() {
       <CabecalhoPagina
         titulo="Contas"
         subtitulo="Visão consolidada de onde seu dinheiro está"
-        nomeUsuario={perfil!.nome}
+        nomeUsuario={perfil.nome}
         email={sessao.user!.email ?? ''}
         acoes={
           <button

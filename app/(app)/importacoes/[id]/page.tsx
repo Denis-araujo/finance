@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { getImportComLinhas } from '@/lib/db/imports'
 import { listCategories } from '@/lib/db/categories'
 import { getProfile } from '@/lib/db/profile'
+import { requireProfile } from '../../requireProfile'
 import { RevisaoImportacao } from './RevisaoImportacao'
 
 export default async function RevisaoImportacaoPage({
@@ -16,11 +17,13 @@ export default async function RevisaoImportacaoPage({
   const query = await searchParams
   const userId = (await auth())!.user!.id!
 
-  const [importacao, categorias, perfil] = await Promise.all([
+  const [importacao, categorias, perfilRow] = await Promise.all([
     getImportComLinhas(id, userId),
     listCategories(userId),
     getProfile(userId),
   ])
+
+  const perfil = await requireProfile(userId, perfilRow)
 
   // `getImportComLinhas` já filtra por userId, então "não encontrado" cobre
   // tanto id inexistente quanto import de outro usuário — sem revelar qual.
@@ -36,7 +39,7 @@ export default async function RevisaoImportacaoPage({
     <RevisaoImportacao
       importacao={importacao}
       categorias={categorias}
-      moedaBase={perfil!.moedaBase}
+      moedaBase={perfil.moedaBase}
       duplicadas={duplicadas}
       malformadas={malformadas}
     />
