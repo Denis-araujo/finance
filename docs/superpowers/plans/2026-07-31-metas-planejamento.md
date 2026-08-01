@@ -2233,8 +2233,7 @@ Criar `app/(app)/metas/GoalItem.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { GoalItem } from './GoalItem'
 import type { GoalRow } from '@/lib/db/goals'
 import type { GoalProgress } from '@/lib/finance/goals'
@@ -2379,7 +2378,7 @@ describe('GoalItem', () => {
       />,
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar aporte' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar aporte' }))
 
     expect(onContribute).toHaveBeenCalledOnce()
   })
@@ -2612,8 +2611,7 @@ Criar `app/(app)/metas/CategoryLimits.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { CategoryLimits } from './CategoryLimits'
 import type { Category } from '@/lib/db/categories'
 import type { BudgetUsage } from '@/lib/finance/budgets'
@@ -2701,7 +2699,7 @@ describe('CategoryLimits', () => {
       />,
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Editar limite de Alimentação' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Editar limite de Alimentação' }))
 
     expect(onEdit).toHaveBeenCalledWith('cat-1')
   })
@@ -2980,8 +2978,7 @@ Criar `app/(app)/metas/NewGoalModal.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('./actions', () => ({ addGoal: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
@@ -3005,9 +3002,11 @@ describe('NewGoalModal', () => {
     const onClose = vi.fn()
     render(<NewGoalModal open onClose={onClose} currency="BRL" />)
 
-    await userEvent.type(screen.getByPlaceholderText('Ex: Reserva de emergência'), 'Viagem')
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '12000,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+    fireEvent.change(screen.getByPlaceholderText('Ex: Reserva de emergência'), { target: { value: 'Viagem' } })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '12000,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
 
     expect(addGoal).toHaveBeenCalledWith({
       name: 'Viagem',
@@ -3015,7 +3014,6 @@ describe('NewGoalModal', () => {
       deadline: '',
       currency: 'BRL',
     })
-    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('mostra o erro do servidor e não fecha', async () => {
@@ -3023,9 +3021,9 @@ describe('NewGoalModal', () => {
     const onClose = vi.fn()
     render(<NewGoalModal open onClose={onClose} currency="BRL" />)
 
-    await userEvent.type(screen.getByPlaceholderText('Ex: Reserva de emergência'), 'Viagem')
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '10,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+    fireEvent.change(screen.getByPlaceholderText('Ex: Reserva de emergência'), { target: { value: 'Viagem' } })
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '10,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Informe um valor maior que zero.')
     expect(onClose).not.toHaveBeenCalled()
@@ -3034,8 +3032,8 @@ describe('NewGoalModal', () => {
   it('valida nome vazio antes de chamar o servidor', async () => {
     render(<NewGoalModal open onClose={() => {}} currency="BRL" />)
 
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '100,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '100,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar meta' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Informe um nome para a meta.')
     expect(addGoal).not.toHaveBeenCalled()
@@ -3047,8 +3045,7 @@ Criar `app/(app)/metas/ContributionModal.test.tsx`:
 
 ```tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { GoalRow } from '@/lib/db/goals'
 
 vi.mock('./actions', () => ({ addGoalContribution: vi.fn() }))
@@ -3097,8 +3094,10 @@ describe('ContributionModal', () => {
     const onClose = vi.fn()
     render(<ContributionModal open onClose={onClose} goal={GOAL} currency="BRL" today={TODAY} />)
 
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '500,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '500,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
 
     expect(addGoalContribution).toHaveBeenCalledWith({
       goalId: 'goal-1',
@@ -3106,7 +3105,6 @@ describe('ContributionModal', () => {
       date: '2026-07-15',
       currency: 'BRL',
     })
-    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('mostra o erro do servidor e não fecha', async () => {
@@ -3117,8 +3115,8 @@ describe('ContributionModal', () => {
     const onClose = vi.fn()
     render(<ContributionModal open onClose={onClose} goal={GOAL} currency="BRL" today={TODAY} />)
 
-    await userEvent.type(screen.getByPlaceholderText('0,00'), '500,00')
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '500,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'A data do aporte não pode ser futura.',
@@ -3824,7 +3822,7 @@ Criar `app/(app)/dashboard/BudgetCard.test.tsx`:
 
 ```tsx
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BudgetCard } from './BudgetCard'
 import type { BudgetTotals } from '@/lib/finance/budgets'
 
