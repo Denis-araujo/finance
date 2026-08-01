@@ -1,0 +1,123 @@
+import { startOfMonth } from './period'
+
+export interface GoalInput {
+  id: string
+  name: string
+  targetAmount: number
+  currentAmount: number
+  /** Ausente quando a meta não tem prazo. */
+  deadline: Date | null
+  completed: boolean
+  createdAt: Date
+}
+
+export interface ContributionInput {
+  goalId: string
+  amount: number
+  date: Date
+}
+
+export type GoalStatus =
+  | 'concluida'
+  | 'adiantada'
+  | 'noRitmo'
+  | 'atrasada'
+  | 'semRitmo'
+  | 'emAndamento'
+
+export interface GoalProgress {
+  goalId: string
+  /** 0–100, limitado nas duas pontas. */
+  pct: number
+  remaining: number
+  /** Média mensal dos meses completos anteriores. */
+  monthlyPace: number
+  /** Primeiro dia do mês previsto; null quando o ritmo é 0. */
+  forecast: Date | null
+  status: GoalStatus
+}
+
+/**
+ * Janela do ritmo. Três meses reage a uma mudança de comportamento sem que
+ * um mês em branco zere a previsão; seis reagiria devagar demais.
+ */
+const PACE_MONTHS = 3
+
+function monthsBetween(from: Date, to: Date): number {
+  return (
+    (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+    (to.getUTCMonth() - from.getUTCMonth())
+  )
+}
+
+function addMonths(date: Date, months: number): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1))
+}
+
+export function computeGoalProgress(
+  goal: GoalInput,
+  contributions: ContributionInput[],
+  today: Date,
+): GoalProgress {
+  const remaining = Math.max(0, goal.targetAmount - goal.currentAmount)
+  const pct =
+    goal.targetAmount <= 0
+      ? 0
+      : Math.min(100, Math.max(0, Math.round((goal.currentAmount / goal.targetAmount) * 100)))
+
+  const currentMonth = startOfMonth(today)
+  const windowStart = addMonths(currentMonth, -(PACE_MONTHS - 1))
+
+  // O mês corrente fica de fora: no dia 2 ele está quase vazio e puxaria a
+  // previsão para longe todo início de mês.
+  let total = 0
+  for (const contribution of contributions) {
+    if (contribution.goalId !== goal.id) continue
+    if (contribution.date < windowStart) continue
+    if (contribution.date >= currentMonth) continue
+    total += contribution.amount
+  }
+
+  // Meta nova não divide o que guardou por três meses que não existiram —
+  // nasceria "atrasada" sem motivo. Piso de 1 evita divisão por zero no mês
+  // em que a meta foi criada.
+  const elapsed = monthsBetween(startOfMonth(goal.createdAt), currentMonth)
+  const divisor = Math.min(PACE_MONTHS, Math.max(1, elapsed))
+  const monthlyPace = Math.round(total / divisor)
+
+  const forecast =
+    remaining === 0
+      ? currentMonth
+      : monthlyPace === 0
+        ? null
+        : addMonths(currentMonth, Math.ceil(remaining / monthlyPace))
+
+  return {
+    goalId: goal.id,
+    pct,
+    remaining,
+    monthlyPace,
+    forecast,
+    status: computeStatus(goal, remaining, monthlyPace, forecast),
+  }
+}
+
+function computeStatus(
+  goal: GoalInput,
+  remaining: number,
+  monthlyPace: number,
+  forecast: Date | null,
+): GoalStatus {
+  if (goal.completed || remaining === 0) return 'concluida'
+  // Antes de "em andamento": a spec (seção 7) exige que meta sem aporte
+  // nenhum apareça como "sem ritmo", inclusive quando também não tem prazo.
+  if (monthlyPace === 0 || forecast === null) return 'semRitmo'
+  if (goal.deadline === null) return 'emAndamento'
+
+  // Comparação por mês, não por dia: uma média de 3 meses não tem precisão
+  // de dia, e apresentar "nov/2026" e comparar dias se contradiria.
+  const diff = monthsBetween(startOfMonth(goal.deadline), forecast)
+  if (diff < 0) return 'adiantada'
+  if (diff === 0) return 'noRitmo'
+  return 'atrasada'
+}
