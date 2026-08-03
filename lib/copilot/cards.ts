@@ -15,6 +15,11 @@ function prazoLabel(dias: number): string {
   return `vence em ${dias} dias`
 }
 
+/**
+ * Acumula múltiplos insights independentes sobre cartões, diferentemente de
+ * budgetInsights que é uma cascata. Cartão cheio, folga de crédito e fatura
+ * próxima são fatos que coexistem — cada um merece um insight próprio.
+ */
 export function cardInsights(
   cards: CardInsightInput[],
   today: Date,
@@ -49,15 +54,22 @@ export function cardInsights(
     text: `${roomiest.cardName} é o cartão com mais limite disponível: ${formatMoney(roomiest.available, currency)}.`,
   })
 
-  const nextDue = [...cards].sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime())[0]
-  const dias = daysUntil(nextDue.dueOn, today)
-  if (dias >= 0 && dias <= DUE_SOON_DAYS) {
-    insights.push({
-      id: 'card-fatura-proxima',
-      surfaces: [...SURFACES],
-      tone: 'atencao',
-      text: `A fatura do ${nextDue.cardName} ${prazoLabel(dias)}.`,
-    })
+  // Filtra faturas não vencidas e ordena por vencimento mais próximo.
+  const notYetDue = [...cards]
+    .map((card) => ({ card, dias: daysUntil(card.dueOn, today) }))
+    .filter(({ dias }) => dias >= 0)
+    .sort(({ dias: diasA }, { dias: diasB }) => diasA - diasB)
+
+  if (notYetDue.length > 0) {
+    const { card: nextDue, dias } = notYetDue[0]
+    if (dias <= DUE_SOON_DAYS) {
+      insights.push({
+        id: 'card-fatura-proxima',
+        surfaces: [...SURFACES],
+        tone: 'atencao',
+        text: `A fatura do ${nextDue.cardName} ${prazoLabel(dias)}.`,
+      })
+    }
   }
 
   return insights

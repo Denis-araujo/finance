@@ -92,4 +92,45 @@ describe('cardInsights', () => {
 
     expect(insight.surfaces).toEqual(['cartoes', 'norte'])
   })
+
+  it('com uma fatura vencida e outra dentro da janela, avisa sobre a que ainda falta', () => {
+    const fatura = byId(
+      [
+        card({ cardName: 'Nubank', dueOn: new Date('2026-08-01T00:00:00Z') }), // vencida
+        card({ cardName: 'Itaú', dueOn: new Date('2026-08-06T00:00:00Z') }), // 3 dias
+      ],
+      'card-fatura-proxima',
+    )
+
+    expect(fatura?.tone).toBe('atencao')
+    expect(fatura?.text).toContain('Itaú')
+    expect(fatura?.text).toContain('3 dias')
+  })
+
+  it('com duas faturas dentro da janela em datas diferentes, avisa sobre a que vence primeiro', () => {
+    const fatura = byId(
+      [
+        card({ cardName: 'Nubank', dueOn: new Date('2026-08-06T00:00:00Z') }), // 3 dias
+        card({ cardName: 'Itaú', dueOn: new Date('2026-08-07T00:00:00Z') }), // 4 dias
+      ],
+      'card-fatura-proxima',
+    )
+
+    expect(fatura?.tone).toBe('atencao')
+    expect(fatura?.text).toContain('Nubank')
+    expect(fatura?.text).toContain('3 dias')
+  })
+
+  it('com todas as faturas vencidas, não gera insight de fatura (mas mantém limite e folga)', () => {
+    const cards = [
+      card({ cardName: 'Nubank', dueOn: new Date('2026-08-01T00:00:00Z') }),
+      card({ cardName: 'Itaú', dueOn: new Date('2026-07-31T00:00:00Z') }),
+    ]
+
+    expect(byId(cards, 'card-fatura-proxima')).toBeUndefined()
+
+    // Mas mantém os insights de limite e folga
+    expect(byId(cards, 'card-limite-folgado')).toBeDefined()
+    expect(byId(cards, 'card-folga')).toBeDefined()
+  })
 })
