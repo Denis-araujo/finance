@@ -72,7 +72,12 @@ test('o Echo comenta um limite estourado', async ({ page }) => {
     },
   })
 
-  const hoje = new Date()
+  // todayLocal(), não `new Date()` com getters UTC: o app consulta limites
+  // com `currentBudgetLimits(userId, startOfMonth(todayLocal()))` — nas
+  // primeiras ~3 horas do dia 1 em UTC-3, um `new Date()` cru já está no
+  // mês seguinte em UTC enquanto o app ainda está no mês anterior, e o
+  // limite semeado no mês errado faz as duas asserções abaixo falharem.
+  const hoje = todayLocal()
   const mesReferencia = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1))
 
   // O campo é valorMensal, não valor — ver prisma/schema.prisma:254.
