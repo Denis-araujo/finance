@@ -81,6 +81,14 @@ describe('spendingInsights', () => {
     expect(saldo?.text).not.toContain('-')
   })
 
+  // Decisão 3 do spec: sem nenhum movimento no mês a regra cala, para o
+  // estado vazio da tela poder aparecer — "entrou R$ 0,00 e saiu R$ 0,00"
+  // não é um fato que ajuda ninguém. Diferente do empate acima (500k/500k),
+  // que é um saldo real de um mês com movimento.
+  it('não emite saldo-do-mes sem nenhum movimento no mês', () => {
+    expect(byId([], totais({ totalIn: 0, totalOut: 0 }), 'saldo-do-mes')).toBeUndefined()
+  })
+
   it('aparece no dashboard e no norte', () => {
     const [insight] = spendingInsights([], totais(), 'BRL')
 
