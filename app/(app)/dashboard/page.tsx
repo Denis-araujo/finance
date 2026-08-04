@@ -10,6 +10,8 @@ import { computeNetWorth } from '@/lib/finance/netWorth'
 import { computeWeeklySeries } from '@/lib/finance/series'
 import { compareCategories } from '@/lib/finance/categoryStats'
 import { computeBudgetUsage, computeBudgetTotals } from '@/lib/finance/budgets'
+import { computeTotals } from '@/lib/finance/transactions'
+import { computeInsights, insightsForSurface } from '@/lib/copilot/insights'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
 import { CardEyebrow } from '@/components/ui/Card'
 import { SummaryCard } from './SummaryCard'
@@ -66,6 +68,32 @@ export default async function DashboardPage() {
 
   const currency = profile.moedaBase
 
+  // computeTotals recebe { valor, tipo } em português; findTransactionsInRange
+  // devolve { amount, kind }. Daí o map.
+  const totaisDoMes = computeTotals(
+    currentMonthTx.map((t) => ({ valor: t.amount, tipo: t.kind })),
+  )
+
+  const insights = computeInsights(
+    {
+      budgets: budgetUsages.map((usage) => ({
+        categoryName: categoryNames[usage.categoryId] ?? 'Sem categoria',
+        usagePct: usage.usagePct,
+        available: usage.available,
+        exceeded: usage.exceeded,
+      })),
+      cards: [],
+      goals: [],
+      categories: categoryComparison.map((comparison) => ({
+        categoryName: categoryNames[comparison.categoryId] ?? 'Sem categoria',
+        deltaPct: comparison.deltaPct,
+      })),
+      monthTotals: { totalIn: totaisDoMes.totalIn, totalOut: totaisDoMes.totalOut },
+      currency,
+    },
+    today,
+  )
+
   return (
     <div className="flex flex-col gap-7">
       <CabecalhoPagina
@@ -115,7 +143,7 @@ export default async function DashboardPage() {
       <section className="flex flex-col gap-3 pb-2.5">
         <CardEyebrow>Detalhes do mês</CardEyebrow>
         <RecentTransactions transactions={currentMonthTx.slice(0, 5)} currency={currency} />
-        <EchoPanel />
+        <EchoPanel insights={insightsForSurface(insights, 'dashboard')} />
       </section>
     </div>
   )
