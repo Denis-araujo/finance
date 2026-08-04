@@ -7,7 +7,12 @@ import { currentBudgetLimits } from '@/lib/db/budgets'
 import { findTransactionsInRange } from '@/lib/db/reports'
 import { todayLocal } from '@/lib/utils/todayLocal'
 import { startOfMonth, endOfMonth, lastNMonths } from '@/lib/finance/period'
-import { computeGoalProgress, computeGoalsOverview, compareGoalProximity } from '@/lib/finance/goals'
+import {
+  computeGoalProgress,
+  computeGoalsOverview,
+  compareGoalProximity,
+  paceWindowStart,
+} from '@/lib/finance/goals'
 import { computeGoalsSeries } from '@/lib/finance/goalSeries'
 import { computeBudgetUsage } from '@/lib/finance/budgets'
 import { computeInsights, insightsForSurface } from '@/lib/copilot/insights'
@@ -24,11 +29,19 @@ export default async function MetasPage() {
   const today = todayLocal()
   const currentMonth = startOfMonth(today)
   const seriesStart = lastNMonths(today, SERIES_MONTHS)[0]
+  // computeGoalProgress também precisa da janela de ritmo (paceWindowStart,
+  // 3 meses). A série de 6 meses já é mais larga hoje e cobre as duas, mas
+  // o mínimo explícito entre as duas fronteiras deixa de depender disso
+  // continuar verdade por coincidência caso SERIES_MONTHS ou PACE_MONTHS
+  // mudem no futuro — sem isso, a mesma divergência silenciosa do achado #1
+  // (revisão final do Sub-projeto 6) poderia se repetir aqui.
+  const contributionsStart = new Date(
+    Math.min(seriesStart.getTime(), paceWindowStart(today).getTime()),
+  )
 
   const [goals, contributions, limits, categories, transactions, profileRow] = await Promise.all([
     listGoals(userId),
-    // A janela da série é a mesma que a reconstrução para trás precisa.
-    listContributions(userId, seriesStart),
+    listContributions(userId, contributionsStart),
     currentBudgetLimits(userId, currentMonth),
     listCategories(userId),
     findTransactionsInRange(userId, currentMonth, endOfMonth(today)),

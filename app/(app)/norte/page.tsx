@@ -6,8 +6,8 @@ import { currentBudgetLimits } from '@/lib/db/budgets'
 import { listCreditCards } from '@/lib/db/creditCards'
 import { findTransactionsInRange } from '@/lib/db/reports'
 import { todayLocal } from '@/lib/utils/todayLocal'
-import { startOfMonth, endOfMonth, previousMonth, lastNMonths } from '@/lib/finance/period'
-import { computeGoalProgress } from '@/lib/finance/goals'
+import { startOfMonth, endOfMonth, previousMonth } from '@/lib/finance/period'
+import { computeGoalProgress, paceWindowStart } from '@/lib/finance/goals'
 import { computeBudgetUsage } from '@/lib/finance/budgets'
 import { compareCategories } from '@/lib/finance/categoryStats'
 import { computeTotals } from '@/lib/finance/transactions'
@@ -16,9 +16,6 @@ import { computeInsights, insightsForSurface } from '@/lib/copilot/insights'
 import { requireProfile } from '../requireProfile'
 import { NorteView } from './NorteView'
 
-/** Mesma janela de ritmo que a tela de Metas usa. */
-const PACE_MONTHS = 3
-
 export default async function NortePage() {
   const session = (await auth())!
   const userId = session.user!.id!
@@ -26,7 +23,7 @@ export default async function NortePage() {
   const today = todayLocal()
   const currentMonth = startOfMonth(today)
   const previousMonthDate = previousMonth(today)
-  const paceStart = lastNMonths(today, PACE_MONTHS)[0]
+  const paceStart = paceWindowStart(today)
 
   const [goals, contributions, limits, categories, cards, transactions, profileRow] =
     await Promise.all([
@@ -71,11 +68,14 @@ export default async function NortePage() {
   const goalNames = new Map(goals.map((goal) => [goal.id, goal.name]))
 
   // A fatura aberta não começa no dia 1: `cycle.from` pode cair no mês
-  // anterior (cartão que ainda não fechou este mês). `transactions` já cobre
-  // a janela inteira (mês atual + anterior) — `computeCardSummary` filtra
-  // pelo ciclo internamente, então passar `currentMonthTx` aqui descartaria
-  // compras do fim do mês anterior que já pertencem à fatura aberta. Mesma
-  // fonte que app/(app)/cartoes/page.tsx usa.
+  // anterior (cartão que ainda não fechou este mês). `transactions` cobre
+  // mês atual e anterior — `computeCardSummary` filtra pelo ciclo
+  // internamente, então passar `currentMonthTx` aqui descartaria compras do
+  // fim do mês anterior que já pertencem à fatura aberta. Isso não garante
+  // a janela inteira em todo caso: um cartão com fechamento configurado
+  // perto do fim do mês pode ter `cycle.from` antes do início do mês
+  // anterior, fora do que buscamos aqui (gatilho estreito, não corrigido
+  // neste sub-projeto). Mesma fonte que app/(app)/cartoes/page.tsx usa.
   const cardTx = transactions
     .filter((t) => t.creditCardId !== null)
     .map((t) => ({

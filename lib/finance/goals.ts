@@ -43,6 +43,18 @@ export interface GoalProgress {
  */
 const PACE_MONTHS = 3
 
+/**
+ * Início da janela de ritmo usada por `computeGoalProgress` — três meses
+ * completos antes do mês corrente. Exportada para que quem busca os aportes
+ * (as páginas) não recalcule esse deslocamento por conta própria: fazer a
+ * conta duas vezes com nomes parecidos (`PACE_MONTHS` como contagem aqui,
+ * outro `PACE_MONTHS` como deslocamento ali) foi exatamente o que deixou
+ * `/norte` buscando uma janela um mês mais curta do que o cálculo consome.
+ */
+export function paceWindowStart(today: Date): Date {
+  return addMonths(startOfMonth(today), -PACE_MONTHS)
+}
+
 function monthsBetween(from: Date, to: Date): number {
   return (
     (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +

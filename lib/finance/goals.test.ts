@@ -3,6 +3,7 @@ import {
   computeGoalProgress,
   computeGoalsOverview,
   compareGoalProximity,
+  paceWindowStart,
   type ContributionInput,
   type GoalInput,
 } from './goals'
@@ -274,6 +275,30 @@ describe('computeGoalsOverview', () => {
 
     expect(overview.averagePct).toBe(0)
     expect(overview.nextAchievement).toBeNull()
+  })
+})
+
+describe('paceWindowStart', () => {
+  // Achado #1 da revisão final: `/norte` buscava `lastNMonths(today, 3)[0]`
+  // (M-2) enquanto computeGoalProgress consome a partir de M-3. Este teste
+  // fixa a fronteira real que o cálculo de ritmo usa, para as duas nunca
+  // mais divergirem silenciosamente.
+  it('recua três meses a partir do primeiro dia do mês corrente', () => {
+    expect(paceWindowStart(new Date('2026-07-15T00:00:00Z'))).toEqual(
+      new Date('2026-04-01T00:00:00Z'),
+    )
+  })
+
+  it('funciona a partir de qualquer dia do mês, não só do dia 1', () => {
+    expect(paceWindowStart(new Date('2026-07-31T00:00:00Z'))).toEqual(
+      new Date('2026-04-01T00:00:00Z'),
+    )
+  })
+
+  it('atravessa a virada de ano', () => {
+    expect(paceWindowStart(new Date('2026-02-10T00:00:00Z'))).toEqual(
+      new Date('2025-11-01T00:00:00Z'),
+    )
   })
 })
 
