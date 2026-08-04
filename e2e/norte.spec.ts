@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { todayLocal } from '../lib/utils/todayLocal'
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -107,16 +108,6 @@ test('compra do mês anterior ainda na fatura aberta conta no insight de cartão
   await signUpAndOnboard(page, email)
 
   const user = await prisma.user.findUniqueOrThrow({ where: { email } })
-  const conta = await prisma.account.create({
-    data: {
-      userId: user.id,
-      nome: 'Conta corrente',
-      instituicao: 'Nubank',
-      tipo: 'CORRENTE',
-      moeda: 'BRL',
-      saldoAtual: 500_000,
-    },
-  })
 
   // Regressão da correção 31a61e7: o ciclo de fatura não começa no dia 1 do
   // mês — um cartão que ainda não fechou este mês tem `cycle.from` no mês
@@ -125,7 +116,14 @@ test('compra do mês anterior ainda na fatura aberta conta no insight de cartão
   // `cycle.from` para o dia seguinte ao fechamento anterior, no mês
   // passado — exatamente o cenário que `cardTx` descartava antes da
   // correção.
-  const hoje = new Date()
+  //
+  // `todayLocal()`, e não `new Date()` com getters UTC: é o que
+  // `app/(app)/norte/page.tsx` passa para `computeCardSummary`. Um `new
+  // Date()` cru já vem certo na maioria dos fusos, mas diverge do "hoje" do
+  // app perto da meia-noite local em fusos positivos (ex.: UTC+9 entre
+  // 00h-09h locais ainda está no dia UTC anterior) — o mesmo desalinhamento
+  // que `todayLocal()` existe para evitar no app.
+  const hoje = todayLocal()
   const diaHoje = hoje.getUTCDate()
   const diasNoMesAnterior = new Date(
     Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 0),
@@ -136,11 +134,24 @@ test('compra do mês anterior ainda na fatura aberta conta no insight de cartão
   // Perto do fim de meses de 29-31 dias que sucedem um mês curto (fevereiro
   // e afins), essa folga pode não existir num dia específico do calendário
   // — nesse caso o cenário não é construível de forma estável nesse dia, e
-  // o teste é pulado em vez de forçado (não "passa por sorte").
+  // o teste é pulado em vez de forçado (não "passa por sorte"). A checagem
+  // vem antes de qualquer `prisma.create`, para uma execução pulada não
+  // deixar linha órfã no banco.
   test.skip(
     diasNoMesAnterior - diaHoje < 2,
     'Hoje está perto demais do fim do mês para o mês anterior ter folga suficiente na fatura aberta.',
   )
+
+  const conta = await prisma.account.create({
+    data: {
+      userId: user.id,
+      nome: 'Conta corrente',
+      instituicao: 'Nubank',
+      tipo: 'CORRENTE',
+      moeda: 'BRL',
+      saldoAtual: 500_000,
+    },
+  })
 
   const cartao = await prisma.creditCard.create({
     data: {
