@@ -48,7 +48,10 @@ export default async function NortePage() {
 
   const categoryNames = new Map(categories.map((category) => [category.id, category.nome]))
 
-  const usages = computeBudgetUsage(limits, currentMonthTx)
+  const usages = computeBudgetUsage(
+    limits.map((limit) => ({ categoryId: limit.categoryId, monthlyAmount: limit.monthlyAmount })),
+    currentMonthTx,
+  )
 
   const progresses = goals.map((goal) =>
     computeGoalProgress(
@@ -67,7 +70,13 @@ export default async function NortePage() {
   )
   const goalNames = new Map(goals.map((goal) => [goal.id, goal.name]))
 
-  const cardTx = currentMonthTx
+  // A fatura aberta não começa no dia 1: `cycle.from` pode cair no mês
+  // anterior (cartão que ainda não fechou este mês). `transactions` já cobre
+  // a janela inteira (mês atual + anterior) — `computeCardSummary` filtra
+  // pelo ciclo internamente, então passar `currentMonthTx` aqui descartaria
+  // compras do fim do mês anterior que já pertencem à fatura aberta. Mesma
+  // fonte que app/(app)/cartoes/page.tsx usa.
+  const cardTx = transactions
     .filter((t) => t.creditCardId !== null)
     .map((t) => ({
       creditCardId: t.creditCardId!,

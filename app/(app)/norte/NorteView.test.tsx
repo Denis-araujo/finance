@@ -57,7 +57,7 @@ describe('NorteView', () => {
   it('mostra os blocos futuros como em breve', () => {
     renderView([insight()])
 
-    expect(screen.getAllByText('em breve').length).toBeGreaterThanOrEqual(3)
+    expect(screen.getAllByText('em breve').length).toBe(3)
     expect(screen.getByText('Projeção de saldo')).toBeInTheDocument()
     expect(screen.getByText('Simulador de cenários')).toBeInTheDocument()
     expect(screen.getByText('Planos de ação')).toBeInTheDocument()
