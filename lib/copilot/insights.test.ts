@@ -58,6 +58,31 @@ describe('computeInsights', () => {
     expect(ids).toContain('saldo-do-mes')
   })
 
+  // Achado #4 da revisão final: nada fixava o desempate `|| a.ordem -
+  // b.ordem` entre insights do mesmo tom. Dois insights 'atencao' de
+  // famílias diferentes (orçamento e cartão) — a ordem esperada é a ordem
+  // de declaração em computeInsights (budgets antes de cards), afirmada por
+  // índice, não por toContain/toEqual(unordered).
+  it('em empate de tom, desempata pela ordem de declaração das famílias', () => {
+    const ids = computeInsights(
+      input({
+        budgets: [{ categoryName: 'Mercado', usagePct: 120, available: -20_000, exceeded: true }],
+        cards: [
+          {
+            cardName: 'Nubank',
+            usagePct: 80,
+            available: 50_000,
+            dueOn: new Date('2026-09-10T00:00:00Z'),
+          },
+        ],
+      }),
+      HOJE,
+    ).map((insight) => insight.id)
+
+    expect(ids[0]).toBe('budget-estourado')
+    expect(ids[1]).toBe('card-limite-alto')
+  })
+
   it('não devolve ids repetidos', () => {
     const ids = computeInsights(
       input({
@@ -85,9 +110,14 @@ describe('insightsForSurface', () => {
 
   it('filtra por superfície', () => {
     const cartoes = insightsForSurface(todos, 'cartoes')
+    const ids = cartoes.map((insight) => insight.id)
 
-    expect(cartoes.length).toBeGreaterThan(0)
-    expect(cartoes.every((insight) => insight.surfaces.includes('cartoes'))).toBe(true)
+    // Prova o recorte por conteúdo, não pela própria implementação do
+    // filtro: um id da família de cartões está presente e um id de uma
+    // família que não serve 'cartoes' (orçamento, que só serve dashboard,
+    // metas e norte) está ausente.
+    expect(ids).toContain('card-limite-folgado')
+    expect(ids).not.toContain('budget-sob-controle')
     expect(cartoes.some((insight) => insight.id.startsWith('goal-'))).toBe(false)
   })
 
