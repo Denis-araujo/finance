@@ -10,6 +10,7 @@ import { startOfMonth, endOfMonth, lastNMonths } from '@/lib/finance/period'
 import { computeGoalProgress, computeGoalsOverview, compareGoalProximity } from '@/lib/finance/goals'
 import { computeGoalsSeries } from '@/lib/finance/goalSeries'
 import { computeBudgetUsage } from '@/lib/finance/budgets'
+import { computeInsights, insightsForSurface } from '@/lib/copilot/insights'
 import { MetasView } from './MetasView'
 
 const SERIES_MONTHS = 6
@@ -67,6 +68,31 @@ export default async function MetasPage() {
     ? (goals.find((goal) => goal.id === overview.nextAchievement!.goalId)?.name ?? null)
     : null
 
+  const categoryNames = new Map(categories.map((category) => [category.id, category.nome]))
+  const goalNames = new Map(goals.map((goal) => [goal.id, goal.name]))
+
+  const insights = computeInsights(
+    {
+      budgets: usages.map((usage) => ({
+        categoryName: categoryNames.get(usage.categoryId) ?? 'Sem categoria',
+        usagePct: usage.usagePct,
+        available: usage.available,
+        exceeded: usage.exceeded,
+      })),
+      cards: [],
+      goals: progresses.map((progress) => ({
+        goalName: goalNames.get(progress.goalId) ?? 'Meta',
+        pct: progress.pct,
+        remaining: progress.remaining,
+        status: progress.status,
+      })),
+      categories: [],
+      monthTotals: null,
+      currency: profile.moedaBase,
+    },
+    today,
+  )
+
   return (
     <MetasView
       nomeUsuario={profile.nome}
@@ -81,6 +107,7 @@ export default async function MetasPage() {
       topGoals={topGoals}
       usages={usages}
       categories={categories.filter((category) => category.tipo === 'DESPESA')}
+      insights={insightsForSurface(insights, 'metas')}
     />
   )
 }
