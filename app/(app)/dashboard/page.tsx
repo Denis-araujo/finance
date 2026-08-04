@@ -8,7 +8,7 @@ import { todayLocal } from '@/lib/utils/todayLocal'
 import { startOfMonth, endOfMonth, previousMonth } from '@/lib/finance/period'
 import { computeNetWorth } from '@/lib/finance/netWorth'
 import { computeWeeklySeries } from '@/lib/finance/series'
-import { compareCategories } from '@/lib/finance/categoryStats'
+import { compareCategories, UNCATEGORIZED } from '@/lib/finance/categoryStats'
 import { computeBudgetUsage, computeBudgetTotals } from '@/lib/finance/budgets'
 import { computeTotals } from '@/lib/finance/transactions'
 import { computeInsights, insightsForSurface } from '@/lib/copilot/insights'
@@ -84,10 +84,16 @@ export default async function DashboardPage() {
       })),
       cards: [],
       goals: [],
-      categories: categoryComparison.map((comparison) => ({
-        categoryName: categoryNames[comparison.categoryId] ?? 'Sem categoria',
-        deltaPct: comparison.deltaPct,
-      })),
+      // '__uncategorized__' é uma chave real de compareCategories para
+      // transações órfãs (ver categoryStats.ts), não uma categoria — sem
+      // este filtro, o fallback 'Sem categoria' nunca casaria com ela e o
+      // insight leria "Sem categoria subiu 45%..." como se fosse um nome.
+      categories: categoryComparison
+        .filter((comparison) => comparison.categoryId !== UNCATEGORIZED)
+        .map((comparison) => ({
+          categoryName: categoryNames[comparison.categoryId] ?? 'Sem categoria',
+          deltaPct: comparison.deltaPct,
+        })),
       monthTotals: { totalIn: totaisDoMes.totalIn, totalOut: totaisDoMes.totalOut },
       currency,
     },

@@ -37,7 +37,7 @@ describe('EchoPanel', () => {
   it('mostra estado vazio sem insights', () => {
     render(<EchoPanel insights={[]} />)
 
-    expect(screen.getByText(/ainda não tem dados suficientes/i)).toBeInTheDocument()
+    expect(screen.getByText(/nada a comentar sobre seus gastos/i)).toBeInTheDocument()
   })
 
   it('não é mais um placeholder desabilitado', () => {

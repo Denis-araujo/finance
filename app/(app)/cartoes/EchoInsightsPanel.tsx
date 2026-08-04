@@ -9,7 +9,7 @@ export function EchoInsightsPanel({ insights }: { insights: Insight[] }) {
 
       {insights.length === 0 ? (
         <div className="mt-3 text-[13px] text-ink-soft">
-          O Echo ainda não tem dados suficientes para comentar seus cartões.
+          Nada a comentar sobre seus cartões ainda.
         </div>
       ) : (
         <ul className="mt-3 flex flex-col gap-2.5">

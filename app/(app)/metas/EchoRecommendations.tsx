@@ -9,7 +9,7 @@ export function EchoRecommendations({ insights }: { insights: Insight[] }) {
 
       {insights.length === 0 ? (
         <div className="mt-3 text-[13px] text-ink-soft">
-          O Echo ainda não tem dados suficientes para sugerir ajustes.
+          Nada a comentar sobre suas metas ainda.
         </div>
       ) : (
         <ul className="mt-3 flex flex-col gap-2.5">

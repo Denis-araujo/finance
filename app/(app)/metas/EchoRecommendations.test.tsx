@@ -30,7 +30,7 @@ describe('EchoRecommendations', () => {
   it('mostra estado vazio sem insights', () => {
     render(<EchoRecommendations insights={[]} />)
 
-    expect(screen.getByText(/ainda não tem dados suficientes/i)).toBeInTheDocument()
+    expect(screen.getByText(/nada a comentar sobre suas metas/i)).toBeInTheDocument()
   })
 
   it('não é mais um placeholder desabilitado', () => {

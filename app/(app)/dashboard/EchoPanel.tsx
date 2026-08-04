@@ -12,7 +12,7 @@ export function EchoPanel({ insights }: { insights: Insight[] }) {
 
       {destaque === undefined ? (
         <div className="mt-3 text-[13px] text-ink-soft">
-          O Echo ainda não tem dados suficientes para comentar seus gastos.
+          Nada a comentar sobre seus gastos ainda.
         </div>
       ) : (
         <ul className="mt-3 flex flex-col gap-2.5">
