@@ -46,13 +46,19 @@ export function cardInsights(
         },
   )
 
+  // Superlativo exige ao menos dois cartões para comparar — com um só, a
+  // frase repete "card-limite-alto"/"card-limite-folgado" sem dizer nada
+  // novo. `available > 0` evita "mais limite disponível: -R$ 200,00" quando
+  // todos os cartões estão estourados (available não é travado em zero).
   const roomiest = [...cards].sort((a, b) => b.available - a.available)[0]
-  insights.push({
-    id: 'card-folga',
-    surfaces: [...SURFACES],
-    tone: 'neutro',
-    text: `${roomiest.cardName} é o cartão com mais limite disponível: ${formatMoney(roomiest.available, currency)}.`,
-  })
+  if (cards.length > 1 && roomiest.available > 0) {
+    insights.push({
+      id: 'card-folga',
+      surfaces: [...SURFACES],
+      tone: 'neutro',
+      text: `${roomiest.cardName} é o cartão com mais limite disponível: ${formatMoney(roomiest.available, currency)}.`,
+    })
+  }
 
   // Filtra faturas não vencidas e ordena por vencimento mais próximo.
   const notYetDue = [...cards]

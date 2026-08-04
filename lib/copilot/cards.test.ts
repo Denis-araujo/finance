@@ -56,6 +56,24 @@ describe('cardInsights', () => {
     expect(folga?.text).toContain('7.000,00')
   })
 
+  // Com um cartão só não há o que comparar — o superlativo repetiria a
+  // frase de card-limite-alto/card-limite-folgado sem dizer nada novo.
+  it('com um cartão só, não aponta folga', () => {
+    expect(byId([card()], 'card-folga')).toBeUndefined()
+  })
+
+  // available não é travado em zero: com todos os cartões estourados, o
+  // "mais folgado" ainda seria negativo — "-R$ 200,00 de limite disponível"
+  // não é uma frase que ajuda ninguém.
+  it('com todos os cartões estourados, não aponta folga', () => {
+    const cards = [
+      card({ cardName: 'Nubank', available: -20_000 }),
+      card({ cardName: 'Itaú', available: -5_000 }),
+    ]
+
+    expect(byId(cards, 'card-folga')).toBeUndefined()
+  })
+
   // Borda de cima da janela de 5 dias.
   it('avisa da fatura que vence em 5 dias', () => {
     const fatura = byId(
