@@ -43,6 +43,18 @@ export interface GoalProgress {
  */
 const PACE_MONTHS = 3
 
+/**
+ * Início da janela de ritmo usada por `computeGoalProgress` — três meses
+ * completos antes do mês corrente. Exportada para que quem busca os aportes
+ * (as páginas) não recalcule esse deslocamento por conta própria: fazer a
+ * conta duas vezes com nomes parecidos (`PACE_MONTHS` como contagem aqui,
+ * outro `PACE_MONTHS` como deslocamento ali) foi exatamente o que deixou
+ * `/norte` buscando uma janela um mês mais curta do que o cálculo consome.
+ */
+export function paceWindowStart(today: Date): Date {
+  return addMonths(startOfMonth(today), -PACE_MONTHS)
+}
+
 function monthsBetween(from: Date, to: Date): number {
   return (
     (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
@@ -132,8 +144,15 @@ function computeStatus(
  * perto de bater a meta" — o tile "Próxima conquista" (computeGoalsOverview)
  * e a lista "Próximas conquistas" (page.tsx) usam este comparador para não
  * divergir entre si num empate de percentual.
+ *
+ * O parâmetro é estreito de propósito, para que lib/copilot reuse esta
+ * ordenação sem montar um GoalProgress inteiro — uma grafia só de "meta
+ * mais próxima".
  */
-export function compareGoalProximity(a: GoalProgress, b: GoalProgress): number {
+export function compareGoalProximity(
+  a: Pick<GoalProgress, 'pct' | 'remaining'>,
+  b: Pick<GoalProgress, 'pct' | 'remaining'>,
+): number {
   if (a.pct !== b.pct) return b.pct - a.pct
   return a.remaining - b.remaining
 }

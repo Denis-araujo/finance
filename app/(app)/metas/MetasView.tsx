@@ -11,6 +11,7 @@ import type { GoalsMonthlyPoint } from '@/lib/finance/goalSeries'
 import type { BudgetUsage } from '@/lib/finance/budgets'
 import type { GoalRow } from '@/lib/db/goals'
 import type { Category } from '@/lib/db/categories'
+import type { Insight } from '@/lib/copilot/types'
 import { GoalsSummary } from './GoalsSummary'
 import { GoalItem } from './GoalItem'
 import { GoalsEvolution } from './GoalsEvolution'
@@ -35,6 +36,7 @@ export function MetasView({
   topGoals,
   usages,
   categories,
+  insights,
 }: {
   nomeUsuario: string
   email: string
@@ -48,6 +50,7 @@ export function MetasView({
   topGoals: Array<{ goal: GoalRow; progress: GoalProgress }>
   usages: BudgetUsage[]
   categories: Category[]
+  insights: Insight[]
 }) {
   const router = useRouter()
   const [newGoalOpen, setNewGoalOpen] = useState(false)
@@ -154,7 +157,7 @@ export function MetasView({
 
           <div className="flex flex-col gap-3">
             <CardEyebrow>Recomendações</CardEyebrow>
-            <EchoRecommendations />
+            <EchoRecommendations insights={insights} />
           </div>
         </section>
       </div>

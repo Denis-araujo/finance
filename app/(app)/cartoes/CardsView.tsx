@@ -9,6 +9,7 @@ import type { CardSummary, CardsOverview } from '@/lib/finance/creditCards'
 import type { UpcomingInstallment } from '@/lib/finance/installments'
 import type { CreditCardRow } from '@/lib/db/creditCards'
 import type { ContaComCartoes } from '@/lib/db/accounts'
+import type { Insight } from '@/lib/copilot/types'
 import { CardsSummary } from './CardsSummary'
 import { CreditCardItem } from './CreditCardItem'
 import { UpcomingInstallments } from './UpcomingInstallments'
@@ -27,6 +28,7 @@ export function CardsView({
   installments,
   cardNames,
   accounts,
+  insights,
 }: {
   nomeUsuario: string
   email: string
@@ -39,6 +41,7 @@ export function CardsView({
   installments: UpcomingInstallment[]
   cardNames: Record<string, string>
   accounts: ContaComCartoes[]
+  insights: Insight[]
 }) {
   const [newCardModalOpen, setNewCardModalOpen] = useState(false)
 
@@ -99,7 +102,7 @@ export function CardsView({
         <CardEyebrow>Parcelas e insights</CardEyebrow>
         <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-2">
           <UpcomingInstallments items={installments} cardNames={cardNames} currency={currency} />
-          <EchoInsightsPanel />
+          <EchoInsightsPanel insights={insights} />
         </div>
       </section>
 

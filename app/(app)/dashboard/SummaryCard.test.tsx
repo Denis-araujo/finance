@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { SummaryCard } from './SummaryCard'
-import { EchoPanel } from './EchoPanel'
 
 describe('SummaryCard', () => {
   it('mostra título e valor formatado', () => {
@@ -31,15 +30,5 @@ describe('SummaryCard', () => {
   it('convida a cadastrar conta quando está zerado e sem detalhamento', () => {
     render(<SummaryCard title="Patrimônio total" value={0} currency="BRL" breakdown={[]} />)
     expect(screen.getByText('Cadastre uma conta para ver seu patrimônio')).toBeInTheDocument()
-  })
-})
-
-describe('EchoPanel', () => {
-  it('renderiza desabilitado, com aviso de em breve', () => {
-    render(<EchoPanel />)
-
-    expect(screen.getByText('Echo')).toBeInTheDocument()
-    expect(screen.getByText('em breve')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Echo' })).toHaveAttribute('aria-disabled', 'true')
   })
 })

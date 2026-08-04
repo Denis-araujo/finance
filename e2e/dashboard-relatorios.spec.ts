@@ -129,14 +129,20 @@ test('dashboard mostra patrimônio, categorias e últimas transações', async (
   await expect(page.getByText('Importada sem revisar')).toHaveCount(0)
 })
 
-test('dashboard mostra o card de orçamento desabilitado', async ({ page }) => {
+// Desde o Sub-projeto 5, o card de orçamento do Dashboard não é mais um
+// placeholder "em breve" — ele lê os limites reais (ver actions.ts:141).
+// Sem nenhum limite cadastrado, o BudgetCard mostra o convite para criar um
+// (ver app/(app)/dashboard/BudgetCard.tsx), não mais um estado desabilitado.
+test('dashboard convida a definir um limite quando não há orçamento cadastrado', async ({
+  page,
+}) => {
   const email = uniqueEmail()
   await signUpAndOnboard(page, email)
 
   await page.goto('/dashboard')
 
   await expect(page.getByText('Orçamento do mês')).toBeVisible()
-  await expect(page.getByText('em breve').first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Definir um limite' })).toBeVisible()
 })
 
 test('relatórios troca o alcance do gráfico pelos chips', async ({ page }) => {

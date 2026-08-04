@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { UpcomingInstallments } from './UpcomingInstallments'
-import { EchoInsightsPanel } from './EchoInsightsPanel'
 import type { UpcomingInstallment } from '@/lib/finance/installments'
 
 function row(overrides: Partial<UpcomingInstallment> = {}): UpcomingInstallment {
@@ -42,15 +41,5 @@ describe('UpcomingInstallments', () => {
   it('cai para um rótulo genérico quando o cartão não é conhecido', () => {
     render(<UpcomingInstallments items={[row({ creditCardId: 'sumiu' })]} cardNames={{}} currency="BRL" />)
     expect(screen.getByText(/Cartão/)).toBeInTheDocument()
-  })
-})
-
-describe('EchoInsightsPanel', () => {
-  it('renderiza desabilitado, com aviso de em breve', () => {
-    render(<EchoInsightsPanel />)
-
-    expect(screen.getByText('Echo')).toBeInTheDocument()
-    expect(screen.getByText(/em breve/)).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Echo' })).toHaveAttribute('aria-disabled', 'true')
   })
 })

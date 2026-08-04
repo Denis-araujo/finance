@@ -9,6 +9,7 @@ import { todayLocal } from '@/lib/utils/todayLocal'
 import { currentInvoiceCycle } from '@/lib/finance/invoice'
 import { computeCardSummary, computeCardsOverview, type CardSummary } from '@/lib/finance/creditCards'
 import { upcomingInstallments, committedAmount } from '@/lib/finance/installments'
+import { computeInsights, insightsForSurface } from '@/lib/copilot/insights'
 import { CardsView } from './CardsView'
 
 export default async function CartoesPage() {
@@ -71,6 +72,23 @@ export default async function CartoesPage() {
 
   const cardNames = Object.fromEntries(cards.map((card) => [card.id, card.name]))
 
+  const insights = computeInsights(
+    {
+      budgets: [],
+      cards: cards.map((card) => ({
+        cardName: card.name,
+        usagePct: summaries[card.id].usagePct,
+        available: summaries[card.id].available,
+        dueOn: summaries[card.id].cycle.dueOn,
+      })),
+      goals: [],
+      categories: [],
+      monthTotals: null,
+      currency: profile.moedaBase,
+    },
+    today,
+  )
+
   return (
     <CardsView
       nomeUsuario={profile.nome}
@@ -84,6 +102,7 @@ export default async function CartoesPage() {
       installments={upcomingInstallments(installmentRows)}
       cardNames={cardNames}
       accounts={accounts}
+      insights={insightsForSurface(insights, 'cartoes')}
     />
   )
 }
