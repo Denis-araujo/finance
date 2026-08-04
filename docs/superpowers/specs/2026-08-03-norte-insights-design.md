@@ -195,7 +195,94 @@ A dívida visível se inverte: hoje são três painéis vazios em telas prontas;
 
 **Relógio.** "Hoje" entra por parâmetro. É o que torna `card-fatura-proxima` testável sem congelar o tempo.
 
-## 8. Testes
+**Estado vazio é por superfície, não global.** Cada painel mostra sua própria mensagem quando *a lista filtrada dele* está vazia — o que pode acontecer enquanto outras telas estão cheias. Só `/norte`, que não filtra, afirma escassez global; por isso a cópia dele é a única que diz "ainda não tem dados suficientes". Os painéis dizem "Nada a comentar sobre X ainda", que é um fato local.
+
+## 8. O conjunto: exemplos trabalhados
+
+As seções anteriores definem cada regra **isoladamente**. Isso não basta: os defeitos que sobreviveram à primeira redação deste spec eram de **composição** — duas afirmações verdadeiras sozinhas que se anulam juntas. A que custou mais caro: a Decisão 3 prometia estado vazio para conta nova, e o catálogo dizia que `saldo-do-mes` dispara "sempre". Se sempre dispara, a lista nunca fica vazia, e o estado vazio é código morto. As duas frases passaram pela auto-revisão do spec, pela revisão humana, pelo plano e por seis revisões de task; só colidiram quando alguém criou uma conta de verdade.
+
+Esta seção enumera, para contas concretas, **o que cada superfície mostra**. É o gabarito de aceitação: se a implementação divergir de qualquer linha abaixo, uma das duas está errada e a discrepância precisa ser resolvida antes do merge.
+
+Lembretes para ler as tabelas: a ordenação é `atencao`, depois `neutro`, depois `positivo`, com empate desfeito pela ordem de declaração das famílias (orçamento, cartão, meta, gasto). O Dashboard mostra **apenas o primeiro** insight da sua superfície; Cartões, Metas e `/norte` mostram a lista inteira.
+
+### A. Conta recém-criada — nada cadastrado
+
+Sem limites, sem cartões, sem metas, sem transações.
+
+| Superfície | Mostra |
+|---|---|
+| Dashboard | estado vazio |
+| Cartões | estado vazio |
+| Metas | estado vazio |
+| `/norte` | estado vazio |
+
+Todas as quatro famílias devolvem `[]`: as três primeiras por entrada vazia, `saldo-do-mes` porque não houve movimento (`totalIn` e `totalOut` ambos zero). **É a única conta em que o Echo cala em todas as telas** — e o caso que a Decisão 3 descreve.
+
+### B. Um cartão, mais nada
+
+Um cartão com fatura zerada e vencimento distante. Sem limites, metas ou transações.
+
+| Superfície | Mostra |
+|---|---|
+| Dashboard | estado vazio |
+| Cartões | `card-limite-folgado` |
+| Metas | estado vazio |
+| `/norte` | `card-limite-folgado` |
+
+Repare na assimetria: **o Dashboard fica vazio enquanto Cartões tem conteúdo.** É legítimo — nenhuma regra de orçamento ou gasto tem o que dizer — e é por isso que a cópia dos painéis não pode afirmar escassez global.
+
+`card-folga` não dispara: exige mais de um cartão, porque superlativo sobre conjunto de um repete a frase anterior.
+
+### C. Dia 1 do mês, com limites cadastrados
+
+Limites existem, mas ainda não houve nenhuma transação no mês.
+
+| Superfície | Mostra |
+|---|---|
+| Dashboard | `budget-sob-controle` |
+| Cartões | conforme os cartões |
+| Metas | `budget-sob-controle`, mais o que as metas disserem |
+| `/norte` | tudo acima |
+
+O gasto é zero, então nenhum limite passou de 80% e o fallback positivo dispara. `saldo-do-mes` continua calado — não houve movimento. O Dashboard **não** fica vazio aqui, ao contrário do exemplo B.
+
+### D. Uso corrente
+
+Um limite em 85%, um cartão em 60% do limite, duas metas ativas no ritmo, mês fechando no azul, nenhuma categoria subindo 30%.
+
+| Superfície | Mostra, em ordem |
+|---|---|
+| Dashboard | `budget-perto-do-teto` — e só ele |
+| Cartões | `card-limite-alto` |
+| Metas | `budget-perto-do-teto`, `goal-proxima` |
+| `/norte` | `budget-perto-do-teto`, `card-limite-alto`, `goal-proxima`, `saldo-do-mes` |
+
+O Dashboard recebe dois insights (`budget-perto-do-teto`, tom atenção, e `saldo-do-mes`, tom positivo) e mostra o primeiro. **É aqui que o desempate importa:** se orçamento e gasto empatassem em tom, a ordem de declaração das famílias decidiria — e é o que o teste de ordem por índice em `insights.test.ts` fixa.
+
+`budget-perto-do-teto` aparecendo em duas telas com uma definição só é a Decisão 4 funcionando: a regra declara `['dashboard', 'metas', 'norte']` e não é duplicada em lugar nenhum.
+
+### E. Conta em apuros
+
+Um limite estourado, dois cartões — um em 90% do limite, outro folgado —, uma meta atrasada, fatura vencendo em três dias, mês no vermelho.
+
+| Superfície | Mostra, em ordem |
+|---|---|
+| Dashboard | `budget-estourado` — e só ele |
+| Cartões | `card-limite-alto`, `card-fatura-proxima`, `card-folga` |
+| Metas | `budget-estourado`, `goal-atrasada`, `goal-proxima` |
+| `/norte` | os cinco de atenção primeiro, depois `card-folga`, depois `goal-proxima` |
+
+`budget-estourado` suprime `budget-perto-do-teto` e `budget-sob-controle`: a família de orçamento é cascata excludente, no máximo um insight. As outras três são aditivas.
+
+`goal-proxima` (positivo) convive com `goal-atrasada` (atenção) — são fatos diferentes sobre metas diferentes, e o tom positivo cai para o fim da lista.
+
+### Como usar esta seção
+
+Ao acrescentar uma regra, **acrescente-a a estas cinco tabelas antes de escrever o plano.** Se alguma linha ficar difícil de preencher, é sinal de que a condição da regra nova depende de algo que a tabela não descreve — e é aí que as contradições de composição aparecem, quando ainda são baratas.
+
+Os Sub-projetos 7, 8 e 9 vão empilhar projeção, simulador e planos na mesma tela. Cada um herda este gabarito e o estende.
+
+## 9. Testes
 
 | camada | cobre |
 |---|---|
@@ -206,7 +293,7 @@ A dívida visível se inverte: hoje são três painéis vazios em telas prontas;
 
 Testar as duas bordas de cada limiar é o que impede a regressão clássica: trocar `>=` por `>` sem ninguém perceber.
 
-## 9. Referência de design
+## 10. Referência de design
 
 `Dashboard v2.dc.html`, no projeto [Copiloto financeiro com IA](https://claude.ai/design/p/3bbfd6b0-b1b1-4cdd-aa5e-3d1c0ecb6782) do Claude Design.
 
