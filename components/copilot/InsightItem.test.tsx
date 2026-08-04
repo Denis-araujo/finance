@@ -27,12 +27,12 @@ describe('InsightItem', () => {
     const marcador = (root: HTMLElement) =>
       root.querySelector('[data-testid="insight-tone"]')?.className
 
-    expect(marcador(atencao)).not.toBe(marcador(positivo))
-    expect(marcador(atencao)).not.toBe(marcador(neutro))
-    expect(marcador(neutro)).not.toBe(marcador(positivo))
+    expect(marcador(atencao)).toContain('bg-danger')
+    expect(marcador(positivo)).toContain('bg-success')
+    expect(marcador(neutro)).toContain('bg-ink-faint')
   })
 
-  it('expõe o tom para leitores de tela', () => {
+  it('expõe o tom via atributo de dados', () => {
     render(<InsightItem insight={insight({ tone: 'atencao', text: 'Cuidado.' })} />)
 
     expect(screen.getByRole('listitem')).toHaveAttribute('data-tone', 'atencao')
