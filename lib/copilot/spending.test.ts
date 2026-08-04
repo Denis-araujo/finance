@@ -44,14 +44,16 @@ describe('spendingInsights', () => {
     expect(subiu?.text).toContain('62%')
   })
 
-  // Borda: só alta relevante vira insight. Sem isso, qualquer oscilação
-  // de 1% viraria alerta todo mês.
-  it('ignora alta menor que 20%', () => {
-    expect(byId([categoria({ deltaPct: 19 })], null, 'categoria-subiu')).toBeUndefined()
+  // Borda: só alta relevante vira insight, no mesmo limiar de 30% que o
+  // CategoryBreakdown usa para a tag "atenção" (ATTENTION_GROWTH_PCT em
+  // lib/finance/categoryStats.ts) — as duas marcações precisam concordar
+  // sobre a mesma categoria.
+  it('ignora alta menor que 30%', () => {
+    expect(byId([categoria({ deltaPct: 29 })], null, 'categoria-subiu')).toBeUndefined()
   })
 
-  it('alerta a partir de 20%', () => {
-    expect(byId([categoria({ deltaPct: 20 })], null, 'categoria-subiu')).toBeDefined()
+  it('alerta a partir de 30%', () => {
+    expect(byId([categoria({ deltaPct: 30 })], null, 'categoria-subiu')).toBeDefined()
   })
 
   it('ignora queda e categoria sem comparação', () => {

@@ -1,11 +1,14 @@
 import { formatMoney, type Currency } from '@/lib/finance/money'
+import { ATTENTION_GROWTH_PCT } from '@/lib/finance/categoryStats'
 import type { CategoryInsightInput, Insight, MonthTotals } from './types'
 
 /**
- * Alta mínima para virar alerta. Sem um piso, qualquer oscilação de 1%
- * viraria insight todo mês e o painel viraria ruído.
+ * Alta mínima para virar alerta. Reusa o mesmo limiar do CategoryBreakdown
+ * (ATTENTION_GROWTH_PCT em lib/finance/categoryStats.ts) para as duas
+ * marcações concordarem sobre a mesma categoria — ver achado #2 da revisão
+ * final do Sub-projeto 6.
  */
-const RELEVANT_RISE_PCT = 20
+const RELEVANT_RISE_PCT = ATTENTION_GROWTH_PCT
 
 const SURFACES = ['dashboard', 'norte'] as const
 

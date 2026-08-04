@@ -19,9 +19,14 @@ export interface CategoryEvolutionRow {
 
 /**
  * Limiar da tag "atenção": 30% acima do mês anterior. Número escolhido, não
- * derivado — fica aqui, num lugar só, para ser fácil de ajustar.
+ * derivado — fica aqui, num lugar só, para ser fácil de ajustar. Exportado
+ * como percentual porque lib/copilot/spending.ts reusa o mesmo limiar para
+ * o insight "categoria subiu" — antes desta correção existia um segundo
+ * número (20%) só para o insight, e uma categoria a +25% ficava marcada
+ * como "atenção" no Echo sem ganhar a mesma marcação no CategoryBreakdown.
  */
-const ATTENTION_GROWTH = 1.3
+export const ATTENTION_GROWTH_PCT = 30
+const ATTENTION_GROWTH = 1 + ATTENTION_GROWTH_PCT / 100
 
 /**
  * `Transaction.categoryId` é opcional no schema (categoria pode ser
