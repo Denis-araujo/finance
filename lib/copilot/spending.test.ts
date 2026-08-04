@@ -78,6 +78,7 @@ describe('spendingInsights', () => {
     const saldo = byId([], totais({ totalIn: 500_000, totalOut: 500_000 }), 'saldo-do-mes')
 
     expect(saldo?.tone).toBe('atencao')
+    expect(saldo?.text).not.toContain('-')
   })
 
   it('aparece no dashboard e no norte', () => {

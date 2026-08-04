@@ -9,6 +9,10 @@ const RELEVANT_RISE_PCT = 20
 
 const SURFACES = ['dashboard', 'norte'] as const
 
+/**
+ * Família aditiva: alta de categoria e saldo do mês são fatos independentes
+ * que coexistem no mesmo painel, ao contrário da cascata excludente de orçamento.
+ */
 export function spendingInsights(
   categories: CategoryInsightInput[],
   monthTotals: MonthTotals | null,
@@ -43,7 +47,7 @@ export function spendingInsights(
             id: 'saldo-do-mes',
             surfaces: [...SURFACES],
             tone: 'atencao',
-            text: `Este mês saiu ${formatMoney(-saldo, currency)} a mais do que entrou.`,
+            text: `Este mês saiu ${formatMoney(Math.abs(saldo), currency)} a mais do que entrou.`,
           },
     )
   }
