@@ -132,8 +132,15 @@ function computeStatus(
  * perto de bater a meta" — o tile "Próxima conquista" (computeGoalsOverview)
  * e a lista "Próximas conquistas" (page.tsx) usam este comparador para não
  * divergir entre si num empate de percentual.
+ *
+ * O parâmetro é estreito de propósito, para que lib/copilot reuse esta
+ * ordenação sem montar um GoalProgress inteiro — uma grafia só de "meta
+ * mais próxima".
  */
-export function compareGoalProximity(a: GoalProgress, b: GoalProgress): number {
+export function compareGoalProximity(
+  a: Pick<GoalProgress, 'pct' | 'remaining'>,
+  b: Pick<GoalProgress, 'pct' | 'remaining'>,
+): number {
   if (a.pct !== b.pct) return b.pct - a.pct
   return a.remaining - b.remaining
 }
