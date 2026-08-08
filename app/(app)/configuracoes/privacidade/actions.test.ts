@@ -73,4 +73,25 @@ describe('excluirConta', () => {
     expect(result).toEqual({ ok: false, error: 'Sessão expirada.' })
     expect(deleteUser).not.toHaveBeenCalled()
   })
+
+  it('recusa sessão sem e-mail', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'user-1' } } as never)
+
+    const result = await excluirConta('')
+
+    expect(result).toEqual({ ok: false, error: 'Sessão expirada.' })
+    expect(deleteUser).not.toHaveBeenCalled()
+    expect(signOut).not.toHaveBeenCalled()
+  })
+
+  it('recusa sessão sem id', async () => {
+    vi.mocked(auth).mockResolvedValue({
+      user: { email: 'rafael@exemplo.com' },
+    } as never)
+
+    const result = await excluirConta('rafael@exemplo.com')
+
+    expect(result).toEqual({ ok: false, error: 'Sessão expirada.' })
+    expect(deleteUser).not.toHaveBeenCalled()
+  })
 })
