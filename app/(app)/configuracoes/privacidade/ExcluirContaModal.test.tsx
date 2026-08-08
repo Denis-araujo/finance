@@ -73,18 +73,34 @@ describe('ExcluirContaModal', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('limpa o que foi digitado ao reabrir depois de cancelar', () => {
+  it('impede o cancelamento enquanto a exclusão está em voo', async () => {
+    // Promessa que não resolve: mantém a requisição em voo para inspecionar o
+    // estado do modal no meio do envio.
+    let concluir: (resultado: { ok: false; error: string }) => void = () => {}
+    vi.mocked(excluirConta).mockReturnValueOnce(
+      new Promise((resolve) => {
+        concluir = resolve
+      }),
+    )
+
     render(<ExcluirContaModal email="rafael@exemplo.com" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Excluir conta' }))
     fireEvent.change(screen.getByLabelText('Digite seu e-mail para confirmar'), {
-      target: { value: 'rafael@exe' },
+      target: { value: 'rafael@exemplo.com' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir minha conta' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir conta' }))
-
-    expect(screen.getByLabelText('Digite seu e-mail para confirmar')).toHaveValue('')
+    // Com a requisição em voo, nem cancelar nem reenviar são oferecidos.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled(),
+    )
     expect(screen.getByRole('button', { name: 'Excluir minha conta' })).toBeDisabled()
+
+    // Encerra a requisição para o teste não vazar promessa pendente.
+    concluir({ ok: false, error: 'Sessão expirada.' })
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancelar' })).not.toBeDisabled(),
+    )
   })
 })
