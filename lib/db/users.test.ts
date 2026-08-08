@@ -48,10 +48,17 @@ describe('lib/db/users (integração)', () => {
 })
 
 describe('hasPassword', () => {
+  const criados: string[] = []
+
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: { in: criados } } })
+  })
+
   it('é verdadeiro para conta com senha', async () => {
     const user = await prisma.user.create({
       data: { email: `senha-${Date.now()}@exemplo.com`, passwordHash: 'hash-qualquer' },
     })
+    criados.push(user.id)
 
     expect(await hasPassword(user.id)).toBe(true)
   })
@@ -60,6 +67,7 @@ describe('hasPassword', () => {
     const user = await prisma.user.create({
       data: { email: `google-${Date.now()}@exemplo.com` },
     })
+    criados.push(user.id)
 
     expect(await hasPassword(user.id)).toBe(false)
   })
@@ -70,10 +78,17 @@ describe('hasPassword', () => {
 })
 
 describe('findPasswordHash', () => {
+  const criados: string[] = []
+
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: { in: criados } } })
+  })
+
   it('devolve o hash gravado', async () => {
     const user = await prisma.user.create({
       data: { email: `hash-${Date.now()}@exemplo.com`, passwordHash: 'hash-guardado' },
     })
+    criados.push(user.id)
 
     expect(await findPasswordHash(user.id)).toBe('hash-guardado')
   })
@@ -82,16 +97,24 @@ describe('findPasswordHash', () => {
     const user = await prisma.user.create({
       data: { email: `sem-hash-${Date.now()}@exemplo.com` },
     })
+    criados.push(user.id)
 
     expect(await findPasswordHash(user.id)).toBeNull()
   })
 })
 
 describe('updatePassword', () => {
+  const criados: string[] = []
+
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: { in: criados } } })
+  })
+
   it('troca o hash', async () => {
     const user = await prisma.user.create({
       data: { email: `troca-${Date.now()}@exemplo.com`, passwordHash: 'hash-velho' },
     })
+    criados.push(user.id)
 
     await updatePassword(user.id, 'hash-novo')
 
