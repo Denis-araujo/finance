@@ -22,9 +22,9 @@ const ITEM_MENU_ATIVO = 'text-ink hover:bg-tab-idle'
 /**
  * Cabeçalho repetido em todas as telas do shell autenticado, replicando o
  * cluster tema/menu-de-usuário do design (claude.ai/design, "Dashboard v2").
- * "Meu perfil" e "Ajuda e suporte" não têm destino ainda — mesmo padrão já
- * usado no login com Apple e no "+ Conectar conta": desabilitado com
- * tooltip "Em breve", em vez de link morto ou item omitido.
+ * "Ajuda e suporte" não tem destino ainda — mesmo padrão já usado no login
+ * com Apple e no "+ Conectar conta": desabilitado com tooltip "Em breve", em
+ * vez de link morto ou item omitido.
  */
 export function CabecalhoPagina({
   titulo,
@@ -72,14 +72,13 @@ export function CabecalhoPagina({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled
-                  title="Em breve"
-                  className={`${ITEM_MENU} ${ITEM_MENU_DESABILITADO}`}
+                <Link
+                  href="/configuracoes/perfil"
+                  onClick={() => setMenuAberto(false)}
+                  className={`${ITEM_MENU} ${ITEM_MENU_ATIVO}`}
                 >
                   Meu perfil
-                </button>
+                </Link>
 
                 <Link
                   href="/configuracoes"
