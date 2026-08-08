@@ -15,6 +15,7 @@ const TOKEN_SECRETO = 'token-oauth-que-nao-pode-vazar'
 describe('lib/db/userData (integração)', () => {
   let userA: string
   let userB: string
+  let userC: string
 
   beforeAll(async () => {
     const a = await prisma.user.create({
@@ -23,8 +24,14 @@ describe('lib/db/userData (integração)', () => {
     const b = await prisma.user.create({
       data: { email: `export-b-${Date.now()}@exemplo.com` },
     })
+    // Sem perfil, sem conta, sem transação, sem meta — o caso "conta sem
+    // nada" do teste de listas vazias.
+    const c = await prisma.user.create({
+      data: { email: `export-c-${Date.now()}@exemplo.com` },
+    })
     userA = a.id
     userB = b.id
+    userC = c.id
 
     await prisma.authAccount.create({
       data: {
@@ -84,7 +91,7 @@ describe('lib/db/userData (integração)', () => {
   })
 
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { id: { in: [userA, userB] } } })
+    await prisma.user.deleteMany({ where: { id: { in: [userA, userB, userC] } } })
     await prisma.$disconnect()
   })
 
@@ -119,13 +126,10 @@ describe('lib/db/userData (integração)', () => {
   })
 
   it('devolve listas vazias para conta sem nada', async () => {
-    const dados = await exportUserData(userB)
+    const dados = await exportUserData(userC)
 
     expect(dados.perfil).toBeNull()
-    // userB tem 1 transação própria — a criada acima em `beforeAll` para
-    // provar o recorte por userId no teste "não traz dado de outro
-    // usuário". O resto do domínio dele segue vazio.
-    expect(dados.transacoes).toHaveLength(1)
+    expect(dados.transacoes).toEqual([])
     expect(dados.metas).toEqual([])
   })
 })
