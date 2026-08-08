@@ -109,7 +109,7 @@ components/layout/CabecalhoPagina.tsx      (modificar) "Meu perfil" vira link
 app/(app)/norte/NorteView.tsx              (modificar) importa BlocoFuturo
 ```
 
-Rotas em português, porque o usuário as lê; identificadores em inglês, como no resto do projeto.
+Rotas em português, porque o usuário as lê. Identificadores em inglês por padrão e em português quando nomeiam um conceito que o produto chama em português (`PerfilForm`, `salvarPerfil`, `BlocoFuturo`), como as seis telas ao lado já fazem.
 
 O `layout.tsx` carrega o perfil uma vez, para o cabeçalho — as páginas de seção que não precisam de dado nenhum (Aparência, Copiloto, Notificações, Contas) não fazem consulta alguma.
 

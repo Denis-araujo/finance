@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - **Antes de escrever qualquer código, leia o guia relevante em `node_modules/next/dist/docs/`.** Esta versão do Next tem mudanças de API em relação ao que você "lembra" — vale especialmente para `redirect`, Route Handlers e Server Actions. É exigência do `AGENTS.md` do projeto.
-- **Idioma:** português apenas no que o usuário lê (interface, rótulos, rotas). Funções, tipos, variáveis, parâmetros e nomes de arquivo em inglês. Comentários em português.
+- **Idioma:** todo texto que o usuário lê (interface, rótulos, rotas) em português. Comentários em português. Identificadores em **inglês por padrão**, e em **português quando nomeiam um conceito que o próprio produto chama em português** — é a convenção que o código segue há sete sub-projetos (`CabecalhoPagina`, `EmConstrucao`, `NovaTransacaoModal`, `MetasView`, `PASSOS`, `MOEDAS`, `filtrarDuplicatas`) ao lado dos nomes em inglês da camada de cálculo (`computeInsights`, `parseMoney`, `listAccounts`). Decisão do dono do projeto em 2026-08-08, resolvendo a divergência entre a regra mais estrita escrita nos specs anteriores e a prática do código: **a prática governa.**
 - Valores monetários são inteiros em centavos (`Int`), nunca ponto flutuante.
 - Componentes nunca chamam Prisma direto. Passam por `lib/db/`.
 - Checagem de posse por `userId` mora em `lib/db/`, junto da query.
