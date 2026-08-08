@@ -1240,8 +1240,8 @@ export default function ContasSettingsPage() {
       <CardTitle>Contas e Integrações</CardTitle>
       <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
         O Echo não se conecta a bancos. Suas contas são cadastradas por você e
-        alimentadas pela importação de extratos e faturas — é assim que os
-        seus dados ficam só na sua máquina.
+        alimentadas pela importação de extratos e faturas, que é você quem
+        controla.
       </p>
       <Link
         href="/contas"
@@ -2989,7 +2989,7 @@ export default async function PrivacidadeSettingsPage() {
       <Card>
         <CardTitle>Seus dados</CardTitle>
         <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
-          Baixe um arquivo com tudo o que o Echo guarda sobre você: perfil,
+          Baixe um arquivo com seus dados financeiros no Echo: perfil,
           contas, cartões, transações, parcelas, orçamentos, metas, regras e
           importações. Segredos de acesso, como sua senha, não vão no arquivo.
         </p>
