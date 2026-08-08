@@ -21,6 +21,7 @@ export function ExcluirContaModal({ email }: { email: string }) {
   function fechar() {
     setConfirmacao('')
     setErro(null)
+    setEnviando(false)
     setAberto(false)
   }
 
@@ -78,7 +79,12 @@ export function ExcluirContaModal({ email }: { email: string }) {
             )}
 
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" className="px-4 py-2.5 text-[13px]" onClick={fechar}>
+              <Button
+                variant="secondary"
+                className="px-4 py-2.5 text-[13px]"
+                disabled={enviando}
+                onClick={fechar}
+              >
                 Cancelar
               </Button>
               <Button

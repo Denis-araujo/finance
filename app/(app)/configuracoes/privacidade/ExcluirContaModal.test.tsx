@@ -72,4 +72,19 @@ describe('ExcluirContaModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sessão expirada.')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
+
+  it('limpa o que foi digitado ao reabrir depois de cancelar', () => {
+    render(<ExcluirContaModal email="rafael@exemplo.com" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir conta' }))
+    fireEvent.change(screen.getByLabelText('Digite seu e-mail para confirmar'), {
+      target: { value: 'rafael@exe' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir conta' }))
+
+    expect(screen.getByLabelText('Digite seu e-mail para confirmar')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Excluir minha conta' })).toBeDisabled()
+  })
 })
