@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { userExists } from './users'
+import { userExists, hasPassword, findPasswordHash, updatePassword, deleteUser } from './users'
 
 // Teste de integração: bate no Postgres de verdade (echo_test), mesma
 // técnica de lib/db/budgets.test.ts. Requer `docker compose up -d`.
@@ -44,5 +44,92 @@ describe('lib/db/users (integração)', () => {
 
     await prisma.user.delete({ where: { id: efemero.id } })
     expect(await userExists(efemero.id)).toBe(false)
+  })
+})
+
+describe('hasPassword', () => {
+  it('é verdadeiro para conta com senha', async () => {
+    const user = await prisma.user.create({
+      data: { email: `senha-${Date.now()}@exemplo.com`, passwordHash: 'hash-qualquer' },
+    })
+
+    expect(await hasPassword(user.id)).toBe(true)
+  })
+
+  it('é falso para conta criada pelo Google', async () => {
+    const user = await prisma.user.create({
+      data: { email: `google-${Date.now()}@exemplo.com` },
+    })
+
+    expect(await hasPassword(user.id)).toBe(false)
+  })
+
+  it('é falso para usuário inexistente', async () => {
+    expect(await hasPassword('nao-existe')).toBe(false)
+  })
+})
+
+describe('findPasswordHash', () => {
+  it('devolve o hash gravado', async () => {
+    const user = await prisma.user.create({
+      data: { email: `hash-${Date.now()}@exemplo.com`, passwordHash: 'hash-guardado' },
+    })
+
+    expect(await findPasswordHash(user.id)).toBe('hash-guardado')
+  })
+
+  it('devolve null para conta sem senha', async () => {
+    const user = await prisma.user.create({
+      data: { email: `sem-hash-${Date.now()}@exemplo.com` },
+    })
+
+    expect(await findPasswordHash(user.id)).toBeNull()
+  })
+})
+
+describe('updatePassword', () => {
+  it('troca o hash', async () => {
+    const user = await prisma.user.create({
+      data: { email: `troca-${Date.now()}@exemplo.com`, passwordHash: 'hash-velho' },
+    })
+
+    await updatePassword(user.id, 'hash-novo')
+
+    expect(await findPasswordHash(user.id)).toBe('hash-novo')
+  })
+})
+
+describe('deleteUser', () => {
+  it('apaga o usuário e o domínio dele em cascata', async () => {
+    const user = await prisma.user.create({
+      data: { email: `apaga-${Date.now()}@exemplo.com`, passwordHash: 'hash' },
+    })
+    const conta = await prisma.account.create({
+      data: {
+        userId: user.id,
+        nome: 'Conta corrente',
+        tipo: 'CORRENTE',
+        moeda: 'BRL',
+        saldoAtual: 100_000,
+      },
+    })
+    await prisma.transaction.create({
+      data: {
+        userId: user.id,
+        accountId: conta.id,
+        data: new Date('2026-08-01T00:00:00Z'),
+        valor: 5_000,
+        descricao: 'Café',
+        tipo: 'DESPESA',
+      },
+    })
+
+    await deleteUser(user.id)
+
+    expect(await prisma.user.findUnique({ where: { id: user.id } })).toBeNull()
+    // O cascade do schema é o que torna a exclusão uma chamada só. Se
+    // alguém tirar o onDelete: Cascade, este teste é quem avisa.
+    expect(await prisma.account.count({ where: { userId: user.id } })).toBe(0)
+    expect(await prisma.transaction.count({ where: { userId: user.id } })).toBe(0)
   })
 })
