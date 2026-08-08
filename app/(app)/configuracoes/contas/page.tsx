@@ -14,8 +14,8 @@ export default function ContasSettingsPage() {
       <CardTitle>Contas e Integrações</CardTitle>
       <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
         O Echo não se conecta a bancos. Suas contas são cadastradas por você e
-        alimentadas pela importação de extratos e faturas — é assim que os
-        seus dados ficam só na sua máquina.
+        alimentadas pela importação de extratos e faturas, que é você quem
+        controla.
       </p>
       <Link
         href="/contas"

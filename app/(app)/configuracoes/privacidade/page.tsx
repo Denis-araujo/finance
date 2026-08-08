@@ -11,7 +11,7 @@ export default async function PrivacidadeSettingsPage() {
       <Card>
         <CardTitle>Seus dados</CardTitle>
         <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
-          Baixe um arquivo com tudo o que o Echo guarda sobre você: perfil,
+          Baixe um arquivo com seus dados financeiros no Echo: perfil,
           contas, cartões, transações, parcelas, orçamentos, metas, regras e
           importações. Segredos de acesso, como sua senha, não vão no arquivo.
         </p>
