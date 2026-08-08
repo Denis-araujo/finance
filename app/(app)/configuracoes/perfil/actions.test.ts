@@ -70,7 +70,7 @@ describe('salvarPerfil', () => {
       moedaBase: 'USD',
     } as never)
 
-    // "1,200.00" só vale 1200 se lido como dólar; lido como real daria 120000.
+    // "1,200.00" só vale 1200 se lido como dólar; lido como real daria 120.
     await salvarPerfil({ ...VALIDO, salarioAproximado: '1,200.00' })
 
     expect(updateProfile).toHaveBeenCalledWith(
@@ -133,7 +133,14 @@ describe('salvarPerfil', () => {
   it('recusa salário zerado ou negativo', async () => {
     const result = await salvarPerfil({ ...VALIDO, salarioAproximado: '0,00' })
 
-    expect(result).toEqual({ ok: false, error: 'Informe um salário maior que zero.' })
+    expect(result).toEqual({ ok: false, error: 'Informe um salário válido.' })
+    expect(updateProfile).not.toHaveBeenCalled()
+  })
+
+  it('recusa salário acima do limite da coluna', async () => {
+    const result = await salvarPerfil({ ...VALIDO, salarioAproximado: '99.999.999,00' })
+
+    expect(result).toEqual({ ok: false, error: 'Informe um salário válido.' })
     expect(updateProfile).not.toHaveBeenCalled()
   })
 

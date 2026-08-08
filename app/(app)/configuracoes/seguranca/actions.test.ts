@@ -36,6 +36,7 @@ describe('alterarSenha', () => {
     expect(userId).toBe('user-1')
     expect(hashNovo).not.toBe('senha-nova-4567')
     expect(await bcrypt.compare('senha-nova-4567', hashNovo)).toBe(true)
+    expect(hashNovo.startsWith('$2b$12$')).toBe(true)
   })
 
   it('recusa senha atual errada', async () => {
