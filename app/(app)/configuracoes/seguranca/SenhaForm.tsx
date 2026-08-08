@@ -13,7 +13,8 @@ export function SenhaForm() {
   const [trocada, setTrocada] = useState(false)
   const [enviando, setEnviando] = useState(false)
 
-  async function onSubmit() {
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault()
     setErro(null)
     setTrocada(false)
     setEnviando(true)
@@ -35,26 +36,32 @@ export function SenhaForm() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <form className="flex flex-col gap-4" onSubmit={onSubmit}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label="Senha atual"
           type="password"
+          autoComplete="current-password"
           value={senhaAtual}
           onChange={(e) => setSenhaAtual(e.target.value)}
+          disabled={enviando}
         />
         <div className="hidden sm:block" />
         <Input
           label="Nova senha"
           type="password"
+          autoComplete="new-password"
           value={novaSenha}
           onChange={(e) => setNovaSenha(e.target.value)}
+          disabled={enviando}
         />
         <Input
           label="Confirmar nova senha"
           type="password"
+          autoComplete="new-password"
           value={confirmacao}
           onChange={(e) => setConfirmacao(e.target.value)}
+          disabled={enviando}
         />
       </div>
 
@@ -63,11 +70,15 @@ export function SenhaForm() {
           {erro}
         </p>
       )}
-      {trocada && <p className="text-[12.5px] text-ink-soft">Senha alterada.</p>}
+      {trocada && (
+        <p aria-live="polite" className="text-[12.5px] text-ink-soft">
+          Senha alterada.
+        </p>
+      )}
 
-      <Button className="self-start" onClick={onSubmit} disabled={enviando}>
+      <Button type="submit" className="self-start" disabled={enviando}>
         Alterar senha
       </Button>
-    </div>
+    </form>
   )
 }

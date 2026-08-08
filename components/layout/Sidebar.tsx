@@ -223,7 +223,7 @@ export function Sidebar({
           href="/configuracoes"
           label="Configurações"
           Icone={IconeConfiguracoes}
-          ativo={pathname === '/configuracoes'}
+          ativo={pathname.startsWith('/configuracoes')}
         />
 
         <div className="mt-2.5 flex items-center gap-2.5 border-t border-line-side p-2 pt-4">

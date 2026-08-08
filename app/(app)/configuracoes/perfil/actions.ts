@@ -68,8 +68,8 @@ export async function salvarPerfil(data: PerfilData): Promise<ActionResult> {
     if (parsed.data.salarioAproximado.trim() !== '') {
       // A moeda vem do banco, nunca do formulário.
       const centavos = parseMoney(parsed.data.salarioAproximado, perfil.moedaBase)
-      if (centavos === null || centavos <= 0) {
-        return { ok: false, error: 'Informe um salário maior que zero.' }
+      if (centavos === null || centavos <= 0 || centavos > 2_147_483_647) {
+        return { ok: false, error: 'Informe um salário válido.' }
       }
       salarioAproximado = centavos
     }
