@@ -11,6 +11,7 @@ const prisma = new PrismaClient({
 
 const HASH_SECRETO = 'hash-secreto-que-nao-pode-vazar'
 const TOKEN_SECRETO = 'token-oauth-que-nao-pode-vazar'
+const SESSION_SECRETO = 'session-token-que-nao-pode-vazar'
 
 describe('lib/db/userData (integração)', () => {
   let userA: string
@@ -40,6 +41,14 @@ describe('lib/db/userData (integração)', () => {
         provider: 'google',
         providerAccountId: `conta-${Date.now()}`,
         access_token: TOKEN_SECRETO,
+      },
+    })
+
+    await prisma.session.create({
+      data: {
+        userId: userA,
+        sessionToken: SESSION_SECRETO,
+        expires: new Date('2030-01-01T00:00:00Z'),
       },
     })
 
@@ -114,8 +123,10 @@ describe('lib/db/userData (integração)', () => {
     // levar o hash de senha junto, sem que nada quebre.
     expect(serializado).not.toContain(HASH_SECRETO)
     expect(serializado).not.toContain(TOKEN_SECRETO)
+    expect(serializado).not.toContain(SESSION_SECRETO)
     expect(serializado).not.toContain('passwordHash')
     expect(serializado).not.toContain('access_token')
+    expect(serializado).not.toContain('sessionToken')
   })
 
   it('não traz dado de outro usuário', async () => {
