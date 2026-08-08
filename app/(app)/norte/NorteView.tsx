@@ -1,31 +1,8 @@
-import { Card, CardEyebrow, CardTitle } from '@/components/ui/Card'
+import { Card, CardEyebrow } from '@/components/ui/Card'
 import { CabecalhoPagina } from '@/components/layout/CabecalhoPagina'
+import { BlocoFuturo } from '@/components/layout/BlocoFuturo'
 import { InsightItem } from '@/components/copilot/InsightItem'
 import type { Insight } from '@/lib/copilot/types'
-
-/**
- * Bloco desenhado no Dashboard v2 mas ainda sem dono implementado. Mesmo
- * padrão que este projeto já usou quatro vezes: layout fiel, desabilitado,
- * e o sub-projeto dono preenche depois.
- */
-function BlocoFuturo({ titulo, descricao }: { titulo: string; descricao: string }) {
-  return (
-    <Card className="opacity-60">
-      <div
-        role="group"
-        aria-label={titulo}
-        aria-disabled="true"
-        className="flex items-center justify-between gap-2"
-      >
-        <CardTitle>{titulo}</CardTitle>
-        <span className="rounded-full bg-field px-2 py-0.5 text-[11px] font-semibold text-ink-faint">
-          em breve
-        </span>
-      </div>
-      <div className="mt-3 text-[13px] text-ink-soft">{descricao}</div>
-    </Card>
-  )
-}
 
 export function NorteView({
   insights,
