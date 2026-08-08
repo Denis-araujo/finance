@@ -58,6 +58,8 @@ describe('SenhaForm', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Senha atual')).toHaveValue(''),
     )
+    expect(screen.getByLabelText('Nova senha')).toHaveValue('')
+    expect(screen.getByLabelText('Confirmar nova senha')).toHaveValue('')
     expect(await screen.findByText('Senha alterada.')).toBeInTheDocument()
   })
 })
