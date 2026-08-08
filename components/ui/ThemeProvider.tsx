@@ -33,6 +33,7 @@ function writeTheme(theme: Theme) {
 
 const ThemeContext = createContext<{
   theme: Theme
+  setTheme: (theme: Theme) => void
   toggleTheme: () => void
 } | null>(null)
 
@@ -56,10 +57,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
-  const toggleTheme = () => writeTheme(theme === 'light' ? 'dark' : 'light')
+  // `writeTheme` já é idempotente: escrever o tema atual reescreve o mesmo
+  // valor e notifica os assinantes, que leem o mesmo snapshot.
+  const setTheme = (next: Theme) => writeTheme(next)
+  const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light')
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   )
