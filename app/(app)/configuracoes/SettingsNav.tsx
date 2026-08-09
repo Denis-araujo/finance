@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
+import { NAV_ITEM, NAV_ITEM_ATIVO } from '@/components/layout/navItem'
 
 /** Ordem e rótulos vêm de SETTINGS_SECTIONS no design (Dashboard v2). */
 const SECOES = [
@@ -31,12 +32,7 @@ export function SettingsNav() {
             key={secao.href}
             href={secao.href}
             aria-current={ativo ? 'page' : undefined}
-            className={cn(
-              'rounded-control px-3 py-2.5 text-[13.5px] transition-colors',
-              ativo
-                ? 'bg-accent-soft font-semibold text-accent'
-                : 'font-medium text-ink-soft hover:bg-tab-idle',
-            )}
+            className={cn(NAV_ITEM, ativo && NAV_ITEM_ATIVO)}
           >
             {secao.label}
           </Link>

@@ -3,11 +3,10 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
+import { NAV_ITEM, NAV_ITEM_ATIVO } from './navItem'
 
-const ITEM =
-  'flex items-center gap-2.75 rounded-nav border-l-[3px] border-l-transparent pl-[9px] pr-3 py-[9px] text-sm font-medium text-tab-idle-ink transition-all hover:bg-tab-idle hover:text-ink'
-const ITEM_ATIVO =
-  'border-l-accent bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent'
+const ITEM = cn(NAV_ITEM, 'gap-2.75')
+const ITEM_ATIVO = NAV_ITEM_ATIVO
 const GRUPO_TITULO =
   'px-3 pt-3.5 pb-1 text-[10.5px] font-bold tracking-[0.07em] text-ink-faint uppercase'
 
