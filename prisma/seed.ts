@@ -10,7 +10,7 @@ async function main() {
   const user = await prisma.user.findUnique({ where: { email } })
   if (!user) {
     throw new Error(
-      `Nenhum usuário encontrado com o e-mail ${email}. Cadastre-se e complete o onboarding no app antes de rodar o seed.`,
+      `Nenhum usuário encontrado com o e-mail ${email}. Crie a conta com "npm run db:create-user -- ${email} <senha>" e complete o onboarding no app antes de rodar o seed.`,
     )
   }
 
