@@ -140,6 +140,8 @@ O servidor decide o que renderizar, consultando `hasPassword(userId)` — que de
 - **Conta com senha:** senha atual, nova senha, confirmação. `bcrypt.compare` na atual; `bcrypt.hash(nova, 12)` na nova, mesmo custo do cadastro (`app/(auth)/actions.ts`).
 - **Conta criada pelo Google:** `passwordHash` é nulo, e o `authorize` do provider Credentials já recusa esse login. A seção mostra um cartão explicando que o acesso é pelo Google e não há senha a alterar. A ação recusa igual, para quem a chamar direto.
 
+**Atualização de 2026-09-04:** com "Continuar com Google" fora da tela de login, nenhuma conta nova nasce sem senha, e o ramo do cartão do Google deixa de ser alcançável pela interface. O ramo **fica onde está**: a decisão foi retirar o botão do front, não remover o provider, e apagar o ramo agora significaria reescrevê-lo no dia em que o botão voltar. Continua valendo como defesa para conta OAuth pré-existente ou criada por script — e a recusa no servidor (`recusa conta sem senha, mesmo com dados válidos`) não depende dele.
+
 Abaixo, `BlocoFuturo` para duas etapas, biometria e sessões ativas.
 
 ### Importações
@@ -184,10 +186,12 @@ O spec de Norte terminou aprendendo que defeito de composição não aparece qua
 |---|---|---|---|
 | Cadastro por e-mail e senha, com salário fixo | Todos os campos, incluindo salário e dia de pagamento | Formulário de senha + 3 blocos futuros | Exporta com dados; exclui |
 | Cadastro por e-mail e senha, sem salário fixo | Salário e dia de pagamento ocultos pelo toggle desmarcado | Idêntico ao acima | Idêntico ao acima |
-| Login pelo Google | Idêntico — o perfil não depende do provider | Cartão "seu acesso é pelo Google" + 3 blocos futuros | Idêntico ao acima |
+| Login pelo Google (ver nota) | Idêntico — o perfil não depende do provider | Cartão "seu acesso é pelo Google" + 3 blocos futuros | Idêntico ao acima |
 | Conta recém-criada, sem transação nenhuma | Campos preenchidos pelo onboarding | Conforme o provider | Exporta arquivo válido com listas vazias |
 
 Nenhuma linha da tabela mostra tela vazia: mesmo a conta recém-criada tem perfil (o onboarding é obrigatório) e tem o que exportar. Diferente de `/norte`, esta tela nunca fica muda.
+
+**Nota de 2026-09-04 — a linha do Google.** Com o botão fora da tela de login, essa conta não pode mais ser produzida pelo fluxo normal; conferi-la exige um `UPDATE users SET "passwordHash" = NULL` no `echo_test`. Ela deixa de ser linha de aceitação obrigatória e passa a ser verificação sob demanda, para quando o botão voltar. As outras três linhas continuam valendo, e as duas do meio são exatamente a conta que `e2e/configuracoes.spec.ts` cria.
 
 ## 8. Dívida registrada, não paga aqui
 
