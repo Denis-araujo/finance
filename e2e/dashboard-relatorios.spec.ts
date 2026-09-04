@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { todayLocal } from '../lib/utils/todayLocal'
+import { emailUnico, entrarComContaNova } from './helpers/conta'
 
 // Mesma URL do banco de teste de playwright.config.ts. O processo do runner
 // é separado do dev server, então a conexão é montada direto.
@@ -10,29 +11,6 @@ const prisma = new PrismaClient({
     connectionString: 'postgresql://echo:echo_local@localhost:5432/echo_test?schema=public',
   }),
 })
-
-function uniqueEmail() {
-  return `teste-relatorios-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
-}
-
-async function signUpAndOnboard(page: Page, email: string) {
-  await page.goto('/login')
-  await page.getByRole('tab', { name: 'Criar conta' }).click()
-  await page.getByPlaceholder('seu@email.com').fill(email)
-  await page.getByPlaceholder('Senha').fill('senha-de-teste-123')
-  await page.getByRole('button', { name: 'Criar conta grátis' }).click()
-
-  await page.getByRole('link', { name: 'Vamos te conhecer' }).click()
-  await page.getByPlaceholder('Seu nome').fill('Rafael')
-  await page.getByRole('button', { name: 'Continuar' }).click()
-  await page.getByRole('button', { name: 'R$ BRL' }).click()
-  await page.getByRole('button', { name: '🇧🇷 Brasil' }).click()
-  await page.getByRole('button', { name: 'Organizar meus gastos' }).click()
-  await page.getByRole('button', { name: 'Não, é variável' }).click()
-  await page.getByRole('button', { name: 'Prefiro fazer isso depois' }).click()
-  await page.getByRole('button', { name: 'Ir para o Dashboard' }).click()
-  await expect(page).toHaveURL('/dashboard')
-}
 
 /**
  * Semeia conta e transações no mês corrente. As datas são construídas a
@@ -108,8 +86,8 @@ async function seedData(email: string) {
 }
 
 test('dashboard mostra patrimônio, categorias e últimas transações', async ({ page }) => {
-  const email = uniqueEmail()
-  await signUpAndOnboard(page, email)
+  const email = emailUnico('teste-relatorios')
+  await entrarComContaNova(page, email)
   await seedData(email)
 
   await page.goto('/dashboard')
@@ -136,8 +114,8 @@ test('dashboard mostra patrimônio, categorias e últimas transações', async (
 test('dashboard convida a definir um limite quando não há orçamento cadastrado', async ({
   page,
 }) => {
-  const email = uniqueEmail()
-  await signUpAndOnboard(page, email)
+  const email = emailUnico('teste-relatorios')
+  await entrarComContaNova(page, email)
 
   await page.goto('/dashboard')
 
@@ -146,8 +124,8 @@ test('dashboard convida a definir um limite quando não há orçamento cadastrad
 })
 
 test('relatórios troca o alcance do gráfico pelos chips', async ({ page }) => {
-  const email = uniqueEmail()
-  await signUpAndOnboard(page, email)
+  const email = emailUnico('teste-relatorios')
+  await entrarComContaNova(page, email)
   await seedData(email)
 
   await page.goto('/relatorios')
@@ -171,8 +149,8 @@ test('relatórios troca o alcance do gráfico pelos chips', async ({ page }) => 
 })
 
 test('relatórios liga a comparação com o mês anterior', async ({ page }) => {
-  const email = uniqueEmail()
-  await signUpAndOnboard(page, email)
+  const email = emailUnico('teste-relatorios')
+  await entrarComContaNova(page, email)
   await seedData(email)
 
   await page.goto('/relatorios')
@@ -186,8 +164,8 @@ test('relatórios liga a comparação com o mês anterior', async ({ page }) => 
 })
 
 test('exportar CSV baixa um arquivo com as transações do mês', async ({ page }) => {
-  const email = uniqueEmail()
-  await signUpAndOnboard(page, email)
+  const email = emailUnico('teste-relatorios')
+  await entrarComContaNova(page, email)
   await seedData(email)
 
   await page.goto('/relatorios')

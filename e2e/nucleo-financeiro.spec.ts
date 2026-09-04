@@ -1,6 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { emailUnico, entrarComContaNova } from './helpers/conta'
 
 // Mesma URL do banco de teste já usada em playwright.config.ts. O processo
 // do test runner é separado do dev server que o Playwright sobe — importar
@@ -13,31 +14,8 @@ const prisma = new PrismaClient({
   }),
 })
 
-function emailUnico() {
-  return `teste-financeiro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
-}
-
-async function cadastrarEOnboardar(page: Page, email: string) {
-  await page.goto('/login')
-  await page.getByRole('tab', { name: 'Criar conta' }).click()
-  await page.getByPlaceholder('seu@email.com').fill(email)
-  await page.getByPlaceholder('Senha').fill('senha-de-teste-123')
-  await page.getByRole('button', { name: 'Criar conta grátis' }).click()
-
-  await page.getByRole('link', { name: 'Vamos te conhecer' }).click()
-  await page.getByPlaceholder('Seu nome').fill('Rafael')
-  await page.getByRole('button', { name: 'Continuar' }).click()
-  await page.getByRole('button', { name: 'R$ BRL' }).click()
-  await page.getByRole('button', { name: '🇧🇷 Brasil' }).click()
-  await page.getByRole('button', { name: 'Organizar meus gastos' }).click()
-  await page.getByRole('button', { name: 'Não, é variável' }).click()
-  await page.getByRole('button', { name: 'Prefiro fazer isso depois' }).click()
-  await page.getByRole('button', { name: 'Ir para o Dashboard' }).click()
-  await expect(page).toHaveURL('/dashboard')
-}
-
 // Não cria categoria: o onboarding já gera as categorias padrão (inclui
-// "Alimentação") ao ser concluído em cadastrarEOnboardar. Criar outra aqui
+// "Alimentação") ao ser concluído em entrarComContaNova. Criar outra aqui
 // duplicaria o nome e quebraria os seletores de UI, que esperam um único
 // botão/opção por categoria.
 async function semearConta(email: string) {
@@ -58,8 +36,8 @@ async function semearConta(email: string) {
 }
 
 test('cria uma transação, ela aparece na lista e o filtro de busca funciona', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
+  const email = emailUnico('teste-financeiro')
+  await entrarComContaNova(page, email)
   await semearConta(email)
 
   await page.getByRole('link', { name: 'Transações' }).click()
@@ -87,8 +65,8 @@ test('cria uma transação, ela aparece na lista e o filtro de busca funciona', 
 })
 
 test('recategoriza uma transação existente pelo dropdown da linha', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
+  const email = emailUnico('teste-financeiro')
+  await entrarComContaNova(page, email)
   const { userId, contaId } = await semearConta(email)
 
   const transporte = await prisma.category.create({
