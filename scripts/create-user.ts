@@ -1,4 +1,5 @@
-import 'dotenv/config'
+import './load-env'
+
 import { fileURLToPath } from 'node:url'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
