@@ -24,9 +24,10 @@ export function emailUnico(prefixo = 'teste') {
  * Cria a conta direto no banco. A tela de login deixou de oferecer cadastro
  * em 2026-09-04, então o E2E não tem mais como criar usuário pela interface.
  *
- * O custo 12 não é decoração: é contra esse hash que o provider Credentials
- * compara em `lib/auth/index.ts`. Gerar com outro custo faz o login falhar
- * com "E-mail ou senha incorretos" e o teste morrer longe da causa.
+ * O custo 12 aqui só acompanha o custo usado no resto do projeto — não é
+ * exigência de login: o bcrypt lê o custo do próprio hash (`$2a$<custo>$...`),
+ * então um custo diferente ainda compara corretamente, só muda o tempo de
+ * cálculo.
  */
 export async function criarUsuario(email: string, senha = SENHA_PADRAO) {
   return prisma.user.create({

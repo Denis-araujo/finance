@@ -1,6 +1,9 @@
-// Load environment variables before any other modules try to use them.
-// In ESM, imports are hoisted, so this must be a separate module that's
-// imported first to ensure process.loadEnvFile() executes before other imports.
+// Carrega as variáveis de ambiente antes que qualquer outro módulo tente usá-las.
+// Em ESM, todos os módulos importados estaticamente são avaliados, em ordem de
+// declaração, antes do próprio código de topo do módulo que os importa —
+// independentemente da posição textual de uma instrução que não seja import.
+// Por isso este arquivo precisa ser um módulo separado, importado primeiro,
+// para garantir que process.loadEnvFile() rode antes dos outros imports.
 try {
   process.loadEnvFile()
 } catch (erro) {

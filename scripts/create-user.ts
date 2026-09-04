@@ -14,10 +14,11 @@ import { prisma } from '../lib/db/client'
  * já existente para semear dados nele. Sem este script não há como entrar
  * no app.
  *
- * A validação e o custo do bcrypt são os mesmos da Server Action `cadastrar`
- * (`app/(auth)/actions.ts`), que continua no código: as duas portas precisam
- * produzir exatamente o mesmo registro, senão o login aceita conta criada
- * por uma e recusa a da outra.
+ * A validação é a mesma da Server Action `cadastrar` (`app/(auth)/actions.ts`),
+ * que continua no código: as duas portas precisam aceitar exatamente as
+ * mesmas senhas, senão o login aceita conta criada por uma e recusa a da
+ * outra. Já o custo do bcrypt aqui só acompanha o dela por consistência —
+ * não é exigência de login, já que o bcrypt lê o custo do próprio hash.
  */
 const schema = z.object({
   email: z.string().email({ message: 'E-mail inválido.' }),

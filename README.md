@@ -91,8 +91,8 @@ Abra [http://localhost:3000](http://localhost:3000).
 ### Testes end-to-end
 
 `npm run test:e2e` sobe o servidor de desenvolvimento apontando para um banco
-separado (`echo_test`, no mesmo Postgres local) — isso evita que os cadastros
-criados pelos testes poluam o banco `echo` usado no dia a dia. Antes da
+separado (`echo_test`, no mesmo Postgres local) — isso evita que as contas
+criadas pelos testes poluam o banco `echo` usado no dia a dia. Antes da
 primeira execução, crie o banco de testes e aplique as migrations nele:
 
 ```bash

@@ -14,7 +14,7 @@ test.afterAll(async () => {
 })
 
 test('/configuracoes abre no Perfil', async ({ page }) => {
-  await entrarComContaNova(page)
+  await entrarComContaNova(page, emailUnico('teste-config'))
 
   await page.goto('/configuracoes')
 
@@ -26,7 +26,7 @@ test('/configuracoes abre no Perfil', async ({ page }) => {
 })
 
 test('editar o nome reflete no cabeçalho', async ({ page }) => {
-  await entrarComContaNova(page)
+  await entrarComContaNova(page, emailUnico('teste-config'))
   await page.goto('/configuracoes/perfil')
 
   await page.getByLabel('Nome completo').fill('Rafael Silva')
@@ -40,7 +40,7 @@ test('editar o nome reflete no cabeçalho', async ({ page }) => {
 })
 
 test('escolher o tema escuro marca o elemento raiz', async ({ page }) => {
-  await entrarComContaNova(page)
+  await entrarComContaNova(page, emailUnico('teste-config'))
   await page.goto('/configuracoes/aparencia')
 
   await page.getByRole('button', { name: 'Escuro', exact: true }).click()
@@ -49,7 +49,7 @@ test('escolher o tema escuro marca o elemento raiz', async ({ page }) => {
 })
 
 test('as seções sem dono aparecem desabilitadas', async ({ page }) => {
-  await entrarComContaNova(page)
+  await entrarComContaNova(page, emailUnico('teste-config'))
   await page.goto('/configuracoes/notificacoes')
 
   const bloco = page.getByRole('group', { name: 'Notificações push' })

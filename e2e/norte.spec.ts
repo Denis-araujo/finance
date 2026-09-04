@@ -15,7 +15,7 @@ test.afterAll(async () => {
 })
 
 test('conta nova mostra o estado vazio do Echo', async ({ page }) => {
-  await entrarComContaNova(page)
+  await entrarComContaNova(page, emailUnico('teste-norte'))
 
   await page.goto('/norte')
 
