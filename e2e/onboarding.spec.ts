@@ -1,25 +1,23 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import { criarUsuario, entrar, emailUnico } from './helpers/conta'
 
 /**
- * E-mail único por execução — o cadastro rejeita duplicados. O sufixo
- * aleatório importa: só `Date.now()` colide quando dois testes começam no
- * mesmo milissegundo, o que acontece com workers em paralelo (o padrão do
- * Playwright) e derruba o cadastro com violação de unicidade.
+ * O cadastro saiu da tela de login em 2026-09-04, então a conta nasce no
+ * banco e o teste entra por e-mail e senha. O onboarding continua sendo o
+ * assunto: `requireProfile` manda quem ainda não o concluiu para
+ * `/boas-vindas`, e é ali que os dois testes começam.
  */
-function emailUnico() {
-  return `teste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
+async function entrarComContaSemPerfil(page: Page) {
+  const email = emailUnico('onboarding')
+  await criarUsuario(email)
+  await entrar(page, email)
 }
 
-test('cadastro e onboarding completo com salário fixo', async ({ page }) => {
-  await page.goto('/login')
-
-  await page.getByRole('tab', { name: 'Criar conta' }).click()
-  await page.getByPlaceholder('seu@email.com').fill(emailUnico())
-  await page.getByPlaceholder('Senha').fill('senha-de-teste-123')
-  await page.getByRole('button', { name: 'Criar conta grátis' }).click()
+test('onboarding completo com salário fixo', async ({ page }) => {
+  await entrarComContaSemPerfil(page)
 
   // Espera a navegação explicitamente antes de olhar o conteúdo. Sem isto,
-  // um cadastro que falha produz "elemento não encontrado" na asserção
+  // um login que falha produz "elemento não encontrado" na asserção
   // seguinte, sem dizer onde a página realmente parou; com isto a mensagem
   // mostra a URL de fato ("esperava /boas-vindas, recebeu /login").
   await expect(page).toHaveURL('/boas-vindas')
@@ -61,12 +59,7 @@ test('cadastro e onboarding completo com salário fixo', async ({ page }) => {
 })
 
 test('renda variável pula os passos de valor e dia de pagamento', async ({ page }) => {
-  await page.goto('/login')
-
-  await page.getByRole('tab', { name: 'Criar conta' }).click()
-  await page.getByPlaceholder('seu@email.com').fill(emailUnico())
-  await page.getByPlaceholder('Senha').fill('senha-de-teste-123')
-  await page.getByRole('button', { name: 'Criar conta grátis' }).click()
+  await entrarComContaSemPerfil(page)
 
   await page.getByRole('link', { name: 'Vamos te conhecer' }).click()
 
