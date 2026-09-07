@@ -22,6 +22,8 @@ O design existe e está completo em [Claude Design — "Copiloto financeiro com 
 | Módulo de IA (Norte) | Decisão adiada — arquitetura precisa mantê-lo plugável | Definido pelo usuário |
 | App mobile | Sem plano concreto. Manter a porta aberta, sem pagar custo antecipado | Definido pelo usuário |
 | Linguagem | TypeScript | Definido pelo usuário |
+| Criação de conta | **Sem interface.** Contas nascem por seed ou script; a tela de login não oferece cadastro | Definido pelo usuário, 2026-09-04 |
+| Google e Apple no login | **Fora da interface por ora.** O provider Google segue configurado no Auth.js, apenas sem porta de entrada | Definido pelo usuário, 2026-09-04 |
 
 ---
 
@@ -52,7 +54,7 @@ Configurações não é um sub-projeto isolado — cada área entrega suas próp
 | Framework | **Next.js (App Router) + TypeScript** | Frontend e backend em um projeto. Os Route Handlers já são a API que um app mobile consumiria no futuro |
 | Banco | **PostgreSQL** (Neon ou Supabase) | Relacional é o modelo natural do domínio; free tier cobre uso pessoal |
 | ORM | **Prisma** | Schema tipado, migrations, integração direta com TypeScript |
-| Autenticação | **Auth.js (NextAuth)** | Cobre e-mail/senha + Google + Apple, exatamente o que o design de Primeiro Acesso mostra |
+| Autenticação | **Auth.js (NextAuth)** | Cobre e-mail/senha + Google + Apple, que era o que o design de Primeiro Acesso mostrava. Desde 2026-09-04 a interface expõe só e-mail e senha — ver Restrições e premissas |
 | Testes | **Vitest** + **Playwright** | Unitário/integração e os poucos fluxos E2E que valem |
 | Deploy | **Vercel** | Zero-config para Next.js |
 
@@ -69,7 +71,7 @@ Configurações não é um sub-projeto isolado — cada área entrega suas próp
 ```
 finance-base/
   app/
-    (auth)/            login, cadastro
+    (auth)/            login (o cadastro saiu da interface em 2026-09-04)
     (onboarding)/      fluxo de primeiro acesso
     (app)/             shell autenticado
       dashboard/  transacoes/  contas/  cartoes/
@@ -209,10 +211,16 @@ Sem meta numérica de cobertura — em projeto solo isso vira teatro. O critéri
 1. **Setup** — Next.js + TypeScript, Prisma conectado ao Postgres, Vitest e Playwright configurados, lint/format.
 2. **Schema inicial** — todas as entidades da seção 5 modeladas e migradas. Entidades de sub-projetos futuros entram agora para evitar migrations em cascata.
 3. **Design system** — tokens extraídos do design (paleta em `oklch`, tipografia Inter, raios, sombras, espaçamentos) e primitivos em `components/ui/`. Suporte a tema claro/escuro, que o design já contempla.
-4. **Autenticação** — Auth.js com e-mail/senha, Google e Apple. Telas de login/cadastro fiéis ao `Primeiro Acesso.dc.html`.
+4. **Autenticação** — Auth.js com e-mail/senha, Google e Apple. Telas de login/cadastro fiéis ao `Primeiro Acesso.dc.html`. **Revisto em 2026-09-04:** a aba "Criar conta" e os botões "Continuar com Google" e "Continuar com Apple" saíram da tela de login, que ficou só com e-mail e senha. O provider Google em `lib/auth/index.ts` e a Server Action `cadastrar` continuam no código — o que mudou é que não há mais porta de entrada por eles na interface.
 5. **Onboarding** — fluxo de 9 passos conforme o design: nome → moeda → país → objetivo → recebe salário → valor → dia de pagamento → conexão bancária → conclusão. Quem responde "não, é variável" em "recebe salário" pula os passos de valor e dia de pagamento, indo direto para conexão bancária — comportamento que o design já implementa. A etapa de conexão bancária aparece, mas apenas com a opção "fazer depois" ativa, já que Open Finance está fora de escopo.
 6. **Shell do app** — layout autenticado com sidebar, navegação entre áreas, alternância de tema. Áreas ainda não implementadas exibem o estado "em construção" que o próprio design já define.
 7. **`lib/finance/money.ts`** — helper de valores monetários, com testes. É a primeira peça porque todo o resto depende dela.
+
+### Pré-requisito aberto pela revisão de 2026-09-04
+
+Retirar a aba "Criar conta" só é seguro depois que existir um jeito de criar conta fora da interface — e **hoje não existe.** O `prisma/seed.ts` não cria usuário: ele recebe um e-mail por argumento, faz `findUnique` e aborta com "Cadastre-se e complete o onboarding no app antes de rodar o seed". Ele semeia contas, cartões, categorias e transações *para* um usuário que a tela de cadastro já criou.
+
+Então a remoção depende de um script novo que crie `User` com `passwordHash` (mesmo `bcrypt.hash(senha, 12)` de `app/(auth)/actions.ts`) e, opcionalmente, o `UserProfile` — sem ele, tirar a aba tranca o app para todo mundo, inclusive para os nove specs de E2E, que hoje criam a conta clicando nessa aba. O script vem antes da remoção, não depois.
 
 ### Fora de escopo do sub-projeto 0
 
@@ -221,6 +229,8 @@ CRUD de transações, contas e cartões; importação; gráficos e agregações;
 ### Critério de conclusão
 
 Um usuário consegue criar conta, completar o onboarding, chegar ao shell autenticado com tema claro/escuro funcionando, e navegar entre as áreas. Os dados do onboarding estão persistidos em `UserProfile`. `lib/finance/money.ts` tem testes passando.
+
+**Revisto em 2026-09-04:** o critério foi cumprido em 2026-07 pela tela de cadastro que a decisão de 2026-09-04 retirou. Passa a ler-se: a conta é criada por seed ou script, e o usuário entra com e-mail e senha, completa o onboarding e chega ao shell.
 
 ---
 
@@ -232,7 +242,7 @@ Arquivos relevantes:
 
 | Arquivo | Cobre |
 |---|---|
-| `Primeiro Acesso.dc.html` | Login, cadastro, boas-vindas, onboarding (8 passos) |
+| `Primeiro Acesso.dc.html` | Login, cadastro, boas-vindas, onboarding (8 passos). O cadastro e os botões de Google e Apple que o arquivo mostra saíram da interface em 2026-09-04: nesse ponto o design deixou de ser a fonte de verdade |
 | `Design System.dc.html` | Tokens, primitivos, componentes |
 | `Dashboard v2.dc.html` | Shell, navegação, dashboard, todas as áreas internas |
 | `Dashboard.dc.html` | Versão anterior — consultar apenas se houver dúvida sobre evolução |

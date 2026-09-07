@@ -53,7 +53,20 @@ Aplique as migrations:
 npm run db:migrate
 ```
 
-### 3. Rodar o app
+### 3. Criar seu usuário
+
+A tela de login não oferece cadastro — a conta nasce por script:
+
+```bash
+npm run db:create-user -- voce@exemplo.com sua-senha-aqui
+```
+
+Depois entre em `/login` com esse e-mail e senha; o onboarding roda no
+primeiro acesso. A senha vai por argumento e fica no histórico do shell:
+em uso pessoal isso é aceitável, mas troque-a pela tela de Configurações
+se o histórico for compartilhado.
+
+### 4. Rodar o app
 
 ```bash
 npm run dev
@@ -72,13 +85,14 @@ Abra [http://localhost:3000](http://localhost:3000).
 | `npm test`            | Testes unitários/integração (Vitest)                    |
 | `npm run test:e2e`    | Testes end-to-end (Playwright)                          |
 | `npm run db:migrate`  | Aplica migrations do Prisma em desenvolvimento          |
+| `npm run db:create-user` | Cria um usuário com e-mail e senha (`-- <email> <senha>`) |
 | `npm run db:studio`   | Abre o Prisma Studio para inspecionar o banco           |
 
 ### Testes end-to-end
 
 `npm run test:e2e` sobe o servidor de desenvolvimento apontando para um banco
-separado (`echo_test`, no mesmo Postgres local) — isso evita que os cadastros
-criados pelos testes poluam o banco `echo` usado no dia a dia. Antes da
+separado (`echo_test`, no mesmo Postgres local) — isso evita que as contas
+criadas pelos testes poluam o banco `echo` usado no dia a dia. Antes da
 primeira execução, crie o banco de testes e aplique as migrations nele:
 
 ```bash

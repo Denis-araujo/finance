@@ -1,6 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { emailUnico, entrarComContaNova } from './helpers/conta'
 
 // Mesma URL do banco de teste de e2e/nucleo-financeiro.spec.ts — o processo
 // do test runner é separado do dev server, então a conexão é montada direto
@@ -11,35 +12,12 @@ const prisma = new PrismaClient({
   }),
 })
 
-function emailUnico() {
-  return `teste-importacao-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@exemplo.com`
-}
-
 const CSV_EXTRATO = [
   'Data,Valor,Identificador,Descrição',
   '2026-07-20,"-34,50",id-1,Supermercado Extra',
   '2026-07-21,"-22,00",id-2,UBER TRIP 001',
   '2026-07-22,"5000,00",id-3,Salário',
 ].join('\n')
-
-async function cadastrarEOnboardar(page: Page, email: string) {
-  await page.goto('/login')
-  await page.getByRole('tab', { name: 'Criar conta' }).click()
-  await page.getByPlaceholder('seu@email.com').fill(email)
-  await page.getByPlaceholder('Senha').fill('senha-de-teste-123')
-  await page.getByRole('button', { name: 'Criar conta grátis' }).click()
-
-  await page.getByRole('link', { name: 'Vamos te conhecer' }).click()
-  await page.getByPlaceholder('Seu nome').fill('Rafael')
-  await page.getByRole('button', { name: 'Continuar' }).click()
-  await page.getByRole('button', { name: 'R$ BRL' }).click()
-  await page.getByRole('button', { name: '🇧🇷 Brasil' }).click()
-  await page.getByRole('button', { name: 'Organizar meus gastos' }).click()
-  await page.getByRole('button', { name: 'Não, é variável' }).click()
-  await page.getByRole('button', { name: 'Prefiro fazer isso depois' }).click()
-  await page.getByRole('button', { name: 'Ir para o Dashboard' }).click()
-  await expect(page).toHaveURL('/dashboard')
-}
 
 async function semearConta(email: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { email } })
@@ -60,8 +38,8 @@ test.afterAll(async () => {
 })
 
 test('importa um extrato, revisa e confirma', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
+  const email = emailUnico('teste-importacao')
+  await entrarComContaNova(page, email)
   await semearConta(email)
 
   // Cria uma regra para "uber", que deve pré-categorizar a linha do Uber.
@@ -116,8 +94,8 @@ test('importa um extrato, revisa e confirma', async ({ page }) => {
 })
 
 test('reimportar o mesmo arquivo pula as duplicatas', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
+  const email = emailUnico('teste-importacao')
+  await entrarComContaNova(page, email)
   await semearConta(email)
 
   async function importar() {
@@ -142,8 +120,8 @@ test('reimportar o mesmo arquivo pula as duplicatas', async ({ page }) => {
 })
 
 test('rejeita arquivo que não é um extrato do Nubank', async ({ page }) => {
-  const email = emailUnico()
-  await cadastrarEOnboardar(page, email)
+  const email = emailUnico('teste-importacao')
+  await entrarComContaNova(page, email)
   await semearConta(email)
 
   await page.goto('/importacoes')
