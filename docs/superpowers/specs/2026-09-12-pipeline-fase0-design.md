@@ -64,7 +64,7 @@ type Porta = {
     de: Date,
     ate: Date,
   ) => Promise<TransacaoExistente[]>
-  listUserRules: (userId: string) => Promise<RegraAplicavel[]>
+  listUserRules: (userId: string) => Promise<(RegraAplicavel & { tipoCategoria: string })[]>
   findOrCreateInstallment: (args: FindOrCreateInstallmentArgs) => Promise<string>
 }
 
@@ -123,7 +123,7 @@ A persistência ficar fora do pipeline é o que permite o job runner da Fase 4 r
 
 ## 5. Tratamento de erros
 
-- `runIngestionPipeline` **nunca lança** — segue o padrão do projeto de funções puras totais (Fundação, Cartões, Metas, Norte já seguem isso). Toda linha que entra sai como `linhasParaGravar` (com ou sem `categoryId`) ou é contada em `duplicadas`. Não existe hoje critério que rejeite uma linha bem formada — isso só nasce quando uma fase futura tiver um módulo de validação de verdade para introduzir.
+- `runIngestionPipeline` **não rejeita nem lança pela própria lógica** — segue o padrão do projeto de funções puras totais (Fundação, Cartões, Metas, Norte já seguem isso). Toda linha que entra sai como `linhasParaGravar` (com ou sem `categoryId`) ou é contada em `duplicadas`. Não existe hoje critério que rejeite uma linha bem formada — isso só nasce quando uma fase futura tiver um módulo de validação de verdade para introduzir. Isso não cobre `portas.*` (I/O injetado): uma rejeição vinda de lá se propaga sem `try/catch` dentro do pipeline — mesma exposição que o `route.ts` já tinha antes desta fase.
 - Erros de parse (`resultado.ok === false`) continuam tratados no `route.ts`, antes de chamar o pipeline — resposta 400, igual a hoje.
 - Erro de persistência (`createImportComLinhas` falha) continua tratado no `route.ts`, no mesmo `try/catch` de hoje — resposta 500. O comentário existente sobre `findOrCreateInstallment` rodar fora da transação atômica (P5 do roadmap) se move junto para o novo local, sem mudança de conteúdo.
 - A checagem de posse (conta/cartão pertence ao usuário) continua no `route.ts`, antes de chamar o pipeline — não é responsabilidade do pipeline validar acesso, só transformar linhas.

@@ -19,7 +19,7 @@
 - `lib/import/` e `lib/ingest/` não importam React nem Prisma — funções puras sobre tipos de domínio.
 - Componentes/Route Handlers nunca chamam Prisma direto — passam por `lib/db/`.
 - TypeScript em modo `strict`. Sem `any` implícito, sem `@ts-ignore` sem comentário justificando.
-- **Funções puras são totais:** `runIngestionPipeline` nunca lança; segue o padrão já usado em `lib/finance/`, `lib/import/`.
+- **Funções puras são totais na própria lógica:** `runIngestionPipeline` nunca rejeita nem lança por causa da própria regra de negócio — nenhuma linha bem formada é descartada, toda linha vira `linhasParaGravar` ou conta em `duplicadas`, seguindo o padrão já usado em `lib/finance/`, `lib/import/`. Isso não cobre `portas.*` (I/O injetado, na prática chamadas a `lib/db/`): uma rejeição ali se propaga sem `try/catch` dentro do pipeline — mesma exposição que o `route.ts` já tinha antes desta fase, não uma regressão.
 - **Nenhuma dependência nova no `package.json`.**
 - Idioma: comentários em português; identificadores em inglês por padrão, português quando nomeiam conceito que o produto já chama em português (`runIngestionPipeline`, `Porta`, `ContextoIngestao` em português/inglês misto é a convenção já em uso — ver `matchRuleDoTipo`, `parseInstallmentLabel` ao lado de `chaveDuplicata`, `filtrarDuplicatas`).
 
@@ -208,7 +208,7 @@ describe('intervaloDeDatas', () => {
 - [ ] **Step 3: Rodar o teste no novo caminho e confirmar que passa**
 
 Run: `npx vitest run lib/ingest/dedupe.test.ts`
-Expected: PASS (14 testes) — é uma cópia exata, deve passar de primeira.
+Expected: PASS (11 testes) — é uma cópia exata, deve passar de primeira.
 
 - [ ] **Step 4: Apagar os arquivos antigos**
 
@@ -250,21 +250,33 @@ git commit -m "refactor: move lib/import/dedupe para lib/ingest/dedupe"
 **Files:**
 - Create: `lib/ingest/types.ts`
 - Modify: `lib/db/imports.ts:1-35` (remove as definições locais de `DestinoImportacao` e `LinhaParaGravar`, importa de `lib/ingest/types`)
-- Modify: `app/api/importacoes/upload/route.ts:12-17` (importa `DestinoImportacao` de `lib/ingest/types` em vez de `lib/db/imports`)
+- Modify: `lib/db/installments.ts:1-24` (remove a definição local de `FindOrCreateInstallmentInput`, importa de `lib/ingest/types` — mesma razão de circularidade que `DestinoImportacao`/`LinhaParaGravar`)
+- Modify: `app/api/importacoes/upload/route.ts:12-17` (importa `DestinoImportacao` e `LinhaParaGravar` de `lib/ingest/types` em vez de `lib/db/imports`; `LinhaParaGravar` sai só na Task 4)
 
 **Interfaces:**
-- Consumes: `TransacaoExistente` de `./dedupe` (Task 1); `LinhaImportada` de `@/lib/import/tipos`; `RegraAplicavel` de `@/lib/import/categoryRules`; `FindOrCreateInstallmentInput` de `@/lib/db/installments`.
-- Produces: `DestinoImportacao`, `LinhaParaGravar`, `Porta`, `ContextoIngestao`, `ResultadoIngestao` — usados pela Task 3 e pela Task 4.
+- Consumes: `TransacaoExistente` de `./dedupe` (Task 1); `LinhaImportada` de `@/lib/import/tipos`; `RegraAplicavel` de `@/lib/import/categoryRules`.
+- Produces: `DestinoImportacao`, `LinhaParaGravar`, `Porta`, `ContextoIngestao`, `ResultadoIngestao`, `FindOrCreateInstallmentInput` — usados pela Task 3 e pela Task 4 (`FindOrCreateInstallmentInput` também por `lib/db/installments.ts`, que passa a importá-lo em vez de declará-lo).
 
 Por que `DestinoImportacao` muda de arquivo: se `lib/ingest/types.ts` importasse o tipo de `lib/db/imports.ts` (que por sua vez precisa importar `LinhaParaGravar` de volta de `lib/ingest/types.ts`), os dois arquivos importariam um do outro — um import circular, mesmo que só de tipos. Definir os dois tipos do lado de `lib/ingest/` e `lib/db/imports.ts` importar de lá (mesma direção que já usa para `LinhaImportada`, de `lib/import/tipos.ts`) evita a circularidade.
+
+Pela mesma razão, `FindOrCreateInstallmentInput` (usado pela assinatura de `findOrCreateInstallment` dentro de `Porta`) nasce declarado aqui, em `lib/ingest/types.ts`, em vez de importado de `lib/db/installments.ts`: `lib/ingest` não depende de `lib/db` em nenhuma direção — só `lib/db` importa de `lib/ingest`, nunca o contrário (regra da Fundação). `lib/db/installments.ts` passa a importar este tipo daqui.
 
 - [ ] **Step 1: Criar `lib/ingest/types.ts`**
 
 ```ts
 import type { LinhaImportada } from '@/lib/import/tipos'
 import type { RegraAplicavel } from '@/lib/import/categoryRules'
-import type { FindOrCreateInstallmentInput } from '@/lib/db/installments'
 import type { TransacaoExistente } from './dedupe'
+
+export interface FindOrCreateInstallmentInput {
+  userId: string
+  creditCardId: string
+  description: string
+  totalCount: number
+  installmentAmount: number
+  currentNumber: number
+  transactionDate: Date
+}
 
 /**
  * Modela o XOR conta/cartão no nível de tipo: só é possível construir um
@@ -340,7 +352,36 @@ export type LinhaParaGravar = LinhaImportada & {
 }
 ```
 
-- [ ] **Step 3: Atualizar o import em `route.ts`**
+- [ ] **Step 3: Atualizar `lib/db/installments.ts` para importar `FindOrCreateInstallmentInput` em vez de declará-lo**
+
+Em `lib/db/installments.ts`, troque:
+
+```ts
+import { dayInMonth } from '@/lib/finance/invoice'
+import { prisma } from './client'
+
+export interface FindOrCreateInstallmentInput {
+  userId: string
+  creditCardId: string
+  description: string
+  totalCount: number
+  installmentAmount: number
+  currentNumber: number
+  transactionDate: Date
+}
+```
+
+por:
+
+```ts
+import { dayInMonth } from '@/lib/finance/invoice'
+import type { FindOrCreateInstallmentInput } from '@/lib/ingest/types'
+import { prisma } from './client'
+```
+
+(o resto do arquivo não muda, só passa a referenciar o tipo importado.)
+
+- [ ] **Step 4: Atualizar o import em `route.ts`**
 
 Em `app/api/importacoes/upload/route.ts:12-17`, troque:
 
@@ -357,25 +398,25 @@ por:
 
 ```ts
 import { buscarExistentesNoPeriodo, createImportComLinhas } from '@/lib/db/imports'
-import type { DestinoImportacao } from '@/lib/ingest/types'
+import type { DestinoImportacao, LinhaParaGravar } from '@/lib/ingest/types'
 ```
 
-(`LinhaParaGravar` sai do import de `route.ts` porque, depois da Task 4, o array já vem pronto do pipeline — `route.ts` não precisa mais anotar esse tipo diretamente.)
+`LinhaParaGravar` continua importado aqui — `route.ts` ainda o usa (`const linhas: LinhaParaGravar[] = []`) até a Task 4 extrair esse trecho inteiro para o pipeline. O que muda nesta task é só a origem do tipo, de `lib/db/imports` para `lib/ingest/types` (fechando a mesma circularidade evitada para `DestinoImportacao`); a Task 4 remove esse import por completo quando reescreve o arquivo.
 
-- [ ] **Step 4: Rodar typecheck**
+- [ ] **Step 5: Rodar typecheck**
 
 Run: `npm run typecheck`
-Expected: PASS. Se aparecer erro de tipo circular ou "cannot find module", confira o Step 1 (import de `./dedupe`, não `../import/dedupe`).
+Expected: PASS. Se aparecer erro de tipo circular ou "cannot find module", confira o Step 1 (import de `./dedupe`, não `../import/dedupe`). Se aparecer `Cannot find name 'LinhaParaGravar'` em `route.ts`, confira o Step 4 — o import não pode ser removido nesta task, só re-apontado.
 
-- [ ] **Step 5: Rodar a suíte inteira**
+- [ ] **Step 6: Rodar a suíte inteira**
 
 Run: `npx vitest run`
 Expected: PASS — nenhuma asserção de teste depende da localização destes tipos, só da forma dos dados.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
-git add lib/ingest/types.ts lib/db/imports.ts app/api/importacoes/upload/route.ts
+git add lib/ingest/types.ts lib/db/imports.ts lib/db/installments.ts app/api/importacoes/upload/route.ts
 git commit -m "refactor: cria lib/ingest/types.ts, realoca DestinoImportacao e LinhaParaGravar"
 ```
 
@@ -551,6 +592,11 @@ type LinhaComRotulo = LinhaImportada & { installmentLabel: InstallmentLabel | nu
  * Extraído na Fase 0 do roadmap de ingestão
  * (docs/superpowers/specs/2026-09-09-pipeline-enriquecimento-design.md).
  * Sem mudança de comportamento em relação ao route.ts anterior.
+ *
+ * Não rejeita nem lança por lógica própria — nenhuma linha bem formada é
+ * descartada, toda linha vira `linhasParaGravar` ou conta em `duplicadas` —,
+ * mas propaga (sem `try/catch`) qualquer rejeição vinda de `portas.*` (I/O
+ * injetado pelo chamador), em vez de engoli-la.
  */
 export async function runIngestionPipeline(
   linhas: LinhaImportada[],
