@@ -4,13 +4,11 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/db/client'
 import { parseNubankExtrato } from '@/lib/import/nubankExtrato'
 import { parseNubankFatura } from '@/lib/import/nubankFatura'
-import { matchRuleDoTipo } from '@/lib/import/categoryRules'
-import { parseInstallmentLabel } from '@/lib/import/parcelamento'
-import { filtrarDuplicatas, intervaloDeDatas } from '@/lib/ingest/dedupe'
 import { listCategoryRules } from '@/lib/db/categoryRules'
 import { findOrCreateInstallment } from '@/lib/db/installments'
 import { buscarExistentesNoPeriodo, createImportComLinhas } from '@/lib/db/imports'
-import type { DestinoImportacao, LinhaParaGravar } from '@/lib/ingest/types'
+import { runIngestionPipeline } from '@/lib/ingest/pipeline'
+import type { DestinoImportacao, Porta } from '@/lib/ingest/types'
 
 const TAMANHO_MAXIMO = 5 * 1024 * 1024
 
@@ -20,6 +18,27 @@ const schemaCampos = z.object({
 })
 
 /**
+ * Adapta `listCategoryRules` ao formato que `matchRuleDoTipo` espera: achata
+ * `category.tipo` (forma aninhada do Prisma) em `tipoCategoria`, para o
+ * pipeline puro não precisar conhecer a forma do include.
+ */
+async function listUserRules(userId: string) {
+  const regras = await listCategoryRules(userId)
+  return regras.map((r) => ({ ...r, tipoCategoria: r.category.tipo }))
+}
+
+/**
+ * Implementações reais da `Porta` — as mesmas funções de `lib/db/` que o
+ * handler já importava antes da extração do pipeline (Fase 0 do roadmap de
+ * ingestão).
+ */
+const portas: Porta = {
+  buscarExistentesNoPeriodo,
+  listUserRules,
+  findOrCreateInstallment,
+}
+
+/**
  * Upload é Route Handler e não Server Action porque `multipart/form-data`
  * com arquivo é exatamente o caso que a Fundação (seção 6) reservou para
  * endpoint HTTP de verdade.
@@ -27,6 +46,12 @@ const schemaCampos = z.object({
  * Todo o trabalho acontece de forma síncrona nesta requisição: extratos
  * pessoais têm centenas de linhas, e uma fila só adicionaria infraestrutura
  * sem resolver um problema real (ver spec, seção 4).
+ *
+ * O adaptador cuida só do que é HTTP/sessão: autenticação, leitura do
+ * formulário, checagem de posse e a chamada ao parser. O resto —
+ * normalização de parcelamento, dedupe, categorização e resolução de
+ * parcela — mora em `runIngestionPipeline` (lib/ingest/), puro e testável
+ * sem subir este handler.
  */
 export async function POST(request: Request) {
   const sessao = await auth()
@@ -83,69 +108,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: resultado.erro }, { status: 400 })
   }
 
-  // A detecção de parcelamento só roda em fatura: "Parcela 2/5" num extrato
-  // de conta é coincidência textual, e um Installment precisa de um
-  // creditCardId, que a importação de extrato não tem.
-  //
-  // Isso roda ANTES da deduplicação, e não depois: a linha que fica
-  // gravada no banco tem a descrição já sem o sufixo " - Parcela N/M"
-  // (ver mais abaixo), então a chave de dedupe (`chaveDuplicata`) precisa
-  // comparar contra essa MESMA descrição limpa. Se a limpeza acontecesse só
-  // depois do dedupe, reimportar a mesma fatura compararia a descrição CRUA
-  // (com sufixo) contra o que já está gravado (sem sufixo) — a chave nunca
-  // bateria, e cada reimportação duplicaria a compra parcelada em silêncio.
-  const linhasComRotulo = resultado.linhas.map((linha) => {
-    const installmentLabel =
-      tipoImportacao === 'fatura' && destino.creditCardId
-        ? parseInstallmentLabel(linha.descricao)
-        : null
-
-    if (!installmentLabel) return { ...linha, installmentLabel: null }
-
-    return { ...linha, descricao: installmentLabel.cleanDescription, installmentLabel }
-  })
-
-  const intervalo = intervaloDeDatas(linhasComRotulo)
-  const existentes = intervalo
-    ? await buscarExistentesNoPeriodo(userId, destino, intervalo.de, intervalo.ate)
-    : []
-  const { novas, duplicadas } = filtrarDuplicatas(linhasComRotulo, existentes)
-
-  const regras = await listCategoryRules(userId)
-  // `category.tipo` vem do include de `listCategoryRules` — repassado como
-  // `tipoCategoria` porque `matchRuleDoTipo` (lib/import/) não depende de
-  // Prisma e não conhece a forma aninhada do relacionamento.
-  const regrasComTipo = regras.map((r) => ({ ...r, tipoCategoria: r.category.tipo }))
-
-  // Loop sequencial, não `Promise.all`: `findOrCreateInstallment` é um
-  // `findFirst` + `create` sem constraint única por trás, então não é
-  // atômico. Duas linhas da MESMA fatura com a mesma chave de agrupamento
-  // (cartão, descrição limpa, total de parcelas) — por exemplo, duas
-  // parcelas da mesma compra num único arquivo — poderiam passar pelo
-  // `findFirst` ao mesmo tempo, nenhuma achar a outra, e ambas criarem um
-  // `Installment` novo. Esperar cada chamada terminar antes da próxima
-  // fecha essa corrida.
-  const linhas: LinhaParaGravar[] = []
-  for (const linha of novas) {
-    const categoryId = matchRuleDoTipo(linha.descricao, linha.tipo, regrasComTipo)
-
-    if (!linha.installmentLabel || !destino.creditCardId) {
-      linhas.push({ ...linha, categoryId })
-      continue
-    }
-
-    const installmentId = await findOrCreateInstallment({
-      userId,
-      creditCardId: destino.creditCardId,
-      description: linha.installmentLabel.cleanDescription,
-      totalCount: linha.installmentLabel.total,
-      installmentAmount: linha.valor,
-      currentNumber: linha.installmentLabel.current,
-      transactionDate: linha.data,
-    })
-
-    linhas.push({ ...linha, categoryId, installmentId })
-  }
+  const { linhasParaGravar, duplicadas } = await runIngestionPipeline(
+    resultado.linhas,
+    { userId, destino, tipoImportacao },
+    portas,
+  )
 
   try {
     const importId = await createImportComLinhas({
@@ -154,14 +121,14 @@ export async function POST(request: Request) {
       formato: 'csv',
       destino,
       totalLinhas: resultado.linhas.length + resultado.malformadas,
-      linhas,
+      linhas: linhasParaGravar,
     })
 
     return NextResponse.json({
       ok: true,
       importId,
       resumo: {
-        importadas: linhas.length,
+        importadas: linhasParaGravar.length,
         duplicadas,
         malformadas: resultado.malformadas,
       },
@@ -169,12 +136,12 @@ export async function POST(request: Request) {
   } catch (erro) {
     // `createImportComLinhas` é atômica, então uma falha aqui não deixa
     // Import nem Transaction órfãos — mas `findOrCreateInstallment` já
-    // rodou (e já fez seu próprio `create`) antes deste try, fora dessa
-    // transação. Um `Installment` pode, então, persistir mesmo que a
-    // gravação do import falhe logo em seguida. O impacto é baixo:
-    // `listInstallments` já filtra parcelamentos sem nenhuma transação
-    // CONFIRMADA, e uma importação futura reaproveita o registro em vez de
-    // criar outro (mesma chave de agrupamento).
+    // rodou (dentro do pipeline) antes deste try, fora dessa transação. Um
+    // `Installment` pode, então, persistir mesmo que a gravação do import
+    // falhe logo em seguida. O impacto é baixo: `listInstallments` já
+    // filtra parcelamentos sem nenhuma transação CONFIRMADA, e uma
+    // importação futura reaproveita o registro em vez de criar outro
+    // (mesma chave de agrupamento) — ver P5 do roadmap de ingestão.
     console.error('Falha ao gravar importação', erro)
     return NextResponse.json(
       { ok: false, error: 'Não foi possível gravar a importação.' },
