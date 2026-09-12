@@ -6,7 +6,7 @@ import { parseNubankExtrato } from '@/lib/import/nubankExtrato'
 import { parseNubankFatura } from '@/lib/import/nubankFatura'
 import { matchRuleDoTipo } from '@/lib/import/categoryRules'
 import { parseInstallmentLabel } from '@/lib/import/parcelamento'
-import { filtrarDuplicatas, intervaloDeDatas } from '@/lib/import/dedupe'
+import { filtrarDuplicatas, intervaloDeDatas } from '@/lib/ingest/dedupe'
 import { listCategoryRules } from '@/lib/db/categoryRules'
 import { findOrCreateInstallment } from '@/lib/db/installments'
 import {

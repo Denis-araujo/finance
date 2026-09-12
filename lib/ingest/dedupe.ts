@@ -1,4 +1,4 @@
-import type { LinhaImportada } from './tipos'
+import type { LinhaImportada } from '../import/tipos'
 
 export interface TransacaoExistente {
   data: Date
