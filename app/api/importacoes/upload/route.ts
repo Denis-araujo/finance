@@ -9,12 +9,8 @@ import { parseInstallmentLabel } from '@/lib/import/parcelamento'
 import { filtrarDuplicatas, intervaloDeDatas } from '@/lib/ingest/dedupe'
 import { listCategoryRules } from '@/lib/db/categoryRules'
 import { findOrCreateInstallment } from '@/lib/db/installments'
-import {
-  buscarExistentesNoPeriodo,
-  createImportComLinhas,
-  type DestinoImportacao,
-  type LinhaParaGravar,
-} from '@/lib/db/imports'
+import { buscarExistentesNoPeriodo, createImportComLinhas } from '@/lib/db/imports'
+import type { DestinoImportacao, LinhaParaGravar } from '@/lib/ingest/types'
 
 const TAMANHO_MAXIMO = 5 * 1024 * 1024
 
