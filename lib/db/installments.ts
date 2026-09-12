@@ -1,4 +1,5 @@
 import { dayInMonth } from '@/lib/finance/invoice'
+import type { FindOrCreateInstallmentInput } from '@/lib/ingest/types'
 import { prisma } from './client'
 
 export interface InstallmentRow {
@@ -11,16 +12,6 @@ export interface InstallmentRow {
   firstInstallmentDate: Date
   /** Datas das transações CONFIRMADA ligadas a este parcelamento. */
   confirmedDates: Date[]
-}
-
-export interface FindOrCreateInstallmentInput {
-  userId: string
-  creditCardId: string
-  description: string
-  totalCount: number
-  installmentAmount: number
-  currentNumber: number
-  transactionDate: Date
 }
 
 /**

@@ -17,6 +17,11 @@ type LinhaComRotulo = LinhaImportada & { installmentLabel: InstallmentLabel | nu
  * Extraído na Fase 0 do roadmap de ingestão
  * (docs/superpowers/specs/2026-09-09-pipeline-enriquecimento-design.md).
  * Sem mudança de comportamento em relação ao route.ts anterior.
+ *
+ * Não rejeita nem lança por lógica própria — nenhuma linha bem formada é
+ * descartada, toda linha vira `linhasParaGravar` ou conta em `duplicadas` —,
+ * mas propaga (sem `try/catch`) qualquer rejeição vinda de `portas.*` (I/O
+ * injetado pelo chamador), em vez de engoli-la.
  */
 export async function runIngestionPipeline(
   linhas: LinhaImportada[],

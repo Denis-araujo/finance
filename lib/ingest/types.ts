@@ -1,7 +1,16 @@
 import type { LinhaImportada } from '@/lib/import/tipos'
 import type { RegraAplicavel } from '@/lib/import/categoryRules'
-import type { FindOrCreateInstallmentInput } from '@/lib/db/installments'
 import type { TransacaoExistente } from './dedupe'
+
+export interface FindOrCreateInstallmentInput {
+  userId: string
+  creditCardId: string
+  description: string
+  totalCount: number
+  installmentAmount: number
+  currentNumber: number
+  transactionDate: Date
+}
 
 /**
  * Modela o XOR conta/cartão no nível de tipo: só é possível construir um
