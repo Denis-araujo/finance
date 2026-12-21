@@ -24,6 +24,7 @@ export async function exportUserData(userId: string) {
     metas,
     regras,
     importacoes,
+    merchants,
   ] = await Promise.all([
     prisma.userProfile.findUnique({
       where: { userId },
@@ -89,6 +90,7 @@ export async function exportUserData(userId: string) {
         installmentId: true,
         importId: true,
         transferId: true,
+        merchantId: true,
         criadoEm: true,
       },
     }),
@@ -154,6 +156,11 @@ export async function exportUserData(userId: string) {
         criadoEm: true,
       },
     }),
+    prisma.merchant.findMany({
+      where: { userId },
+      orderBy: { criadoEm: 'asc' },
+      select: { id: true, merchantKey: true, nomeExibicao: true, criadoEm: true },
+    }),
   ])
 
   return {
@@ -167,6 +174,7 @@ export async function exportUserData(userId: string) {
     metas,
     regras,
     importacoes,
+    merchants,
   }
 }
 

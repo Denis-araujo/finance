@@ -2,6 +2,7 @@ import { parseInstallmentLabel, type InstallmentLabel } from '@/lib/import/parce
 import { matchRuleDoTipo } from '@/lib/import/categoryRules'
 import type { LinhaImportada } from '@/lib/import/tipos'
 import { filtrarDuplicatas, intervaloDeDatas } from './dedupe'
+import { normalizeMerchantKey } from './normalization'
 import type { ContextoIngestao, LinhaParaGravar, Porta, ResultadoIngestao } from './types'
 
 type LinhaComRotulo = LinhaImportada & { installmentLabel: InstallmentLabel | null }
@@ -9,14 +10,17 @@ type LinhaComRotulo = LinhaImportada & { installmentLabel: InstallmentLabel | nu
 /**
  * Orquestra o que hoje estava encadeado em
  * `app/api/importacoes/upload/route.ts`: normalização de parcelamento,
- * dedupe, categorização por regra e resolução de parcela — devolvendo o
+ * dedupe, categorização por regra, resolução de parcela e resolução do
+ * Merchant de cada linha nova (Fase 1) — devolvendo o
  * que `createImportComLinhas` precisa gravar. Não fala com o banco: toda
  * leitura/escrita entra por `portas`, o que o mantém puro e testável sem
  * HTTP.
  *
  * Extraído na Fase 0 do roadmap de ingestão
  * (docs/superpowers/specs/2026-09-09-pipeline-enriquecimento-design.md).
- * Sem mudança de comportamento em relação ao route.ts anterior.
+ * A extração da Fase 0 não mudou comportamento em relação ao route.ts
+ * anterior. A Fase 1 acrescentou a resolução do Merchant, também sem mudar
+ * nada visível: resposta, dedupe e categorização seguem iguais.
  *
  * Não rejeita nem lança por lógica própria — nenhuma linha bem formada é
  * descartada, toda linha vira `linhasParaGravar` ou conta em `duplicadas` —,
@@ -71,12 +75,36 @@ export async function runIngestionPipeline(
   // `findFirst` ao mesmo tempo, nenhuma achar a outra, e ambas criarem um
   // `Installment` novo. Esperar cada chamada terminar antes da próxima
   // fecha essa corrida.
+  //
+  // `findOrCreateMerchant` é diferente: é atômico (unique composto
+  // `(userId, merchantKey)` + upsert), então não depende do loop sequencial.
+  // O cache por chave, local a esta chamada, só evita uma ida ao banco por
+  // linha: cada merchant bate na porta uma única vez por arquivo.
+  const merchantsPorChave = new Map<string, string>()
   const linhasParaGravar: LinhaParaGravar[] = []
   for (const linha of novas) {
     const categoryId = matchRuleDoTipo(linha.descricao, linha.tipo, regras)
 
+    // Descrição sem chave utilizável (ex.: só símbolos) fica sem merchant,
+    // sem chamar a porta. `linha.descricao` já está sem o sufixo de parcela.
+    const merchantKey = normalizeMerchantKey(linha.descricao)
+    let merchantId: string | null = null
+    if (merchantKey !== null) {
+      const emCache = merchantsPorChave.get(merchantKey)
+      if (emCache !== undefined) {
+        merchantId = emCache
+      } else {
+        merchantId = await portas.findOrCreateMerchant({
+          userId: contexto.userId,
+          merchantKey,
+          nomeExibicao: linha.descricao,
+        })
+        merchantsPorChave.set(merchantKey, merchantId)
+      }
+    }
+
     if (!linha.installmentLabel || !contexto.destino.creditCardId) {
-      linhasParaGravar.push({ ...linha, categoryId })
+      linhasParaGravar.push({ ...linha, categoryId, merchantId })
       continue
     }
 
@@ -90,7 +118,7 @@ export async function runIngestionPipeline(
       transactionDate: linha.data,
     })
 
-    linhasParaGravar.push({ ...linha, categoryId, installmentId })
+    linhasParaGravar.push({ ...linha, categoryId, installmentId, merchantId })
   }
 
   return { linhasParaGravar, duplicadas }

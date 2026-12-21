@@ -202,4 +202,38 @@ describe('POST /api/importacoes/upload — detecção de parcelamento (integraç
     expect(importado.transactions[0].descricao).toBe('Loja - Parcela 2/5')
     expect(importado.transactions[0].installmentId).toBeNull()
   })
+
+  it('linhas importadas saem gravadas com merchantId, e a mesma loja aponta para o mesmo merchant', async () => {
+    const csv = [
+      CABECALHO_FATURA,
+      '2026-08-01,IFD*IFOOD,"30,00"',
+      '2026-08-02,PAG*IFOOD,"40,00"',
+      '2026-08-03,***,"5,00"',
+    ].join('\n')
+    const request = uploadRequest(
+      { tipoImportacao: 'fatura', destinoId: cardA },
+      csv,
+      'fatura-merchant.csv',
+    )
+
+    const resposta = await POST(request)
+    const corpo = await resposta.json()
+    expect(corpo.ok).toBe(true)
+
+    const importado = await prisma.import.findUniqueOrThrow({
+      where: { id: corpo.importId },
+      include: { transactions: true },
+    })
+    expect(importado.transactions).toHaveLength(3)
+    const porDescricao = (d: string) => importado.transactions.find((t) => t.descricao === d)!
+    const a = porDescricao('IFD*IFOOD')
+    const b = porDescricao('PAG*IFOOD')
+    const semChave = porDescricao('***')
+
+    expect(a.merchantId).not.toBeNull()
+    expect(b.merchantId).toBe(a.merchantId)
+    expect(semChave.merchantId).toBeNull()
+    const merchant = await prisma.merchant.findUniqueOrThrow({ where: { id: a.merchantId! } })
+    expect(merchant).toMatchObject({ userId: userA, merchantKey: 'ifood' })
+  })
 })

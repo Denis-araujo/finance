@@ -61,6 +61,7 @@ export async function createImportComLinhas(input: CriarImportInput): Promise<st
           origem: 'IMPORTADA' as const,
           categoryId: linha.categoryId,
           installmentId: linha.installmentId ?? null,
+          merchantId: linha.merchantId ?? null,
           accountId: input.destino.accountId ?? null,
           creditCardId: input.destino.creditCardId ?? null,
           importId: criado.id,

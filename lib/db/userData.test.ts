@@ -66,7 +66,7 @@ describe('lib/db/userData (integração)', () => {
     const conta = await prisma.account.create({
       data: { userId: userA, nome: 'Conta corrente', tipo: 'CORRENTE', moeda: 'BRL', saldoAtual: 500_000 },
     })
-    await prisma.transaction.create({
+    const transacaoA = await prisma.transaction.create({
       data: {
         userId: userA,
         accountId: conta.id,
@@ -75,6 +75,14 @@ describe('lib/db/userData (integração)', () => {
         descricao: 'Mercado',
         tipo: 'DESPESA',
       },
+    })
+    // Merchant do usuário A, ligado à transação dele.
+    const merchantA = await prisma.merchant.create({
+      data: { userId: userA, merchantKey: 'ifood', nomeExibicao: 'IFD*IFOOD' },
+    })
+    await prisma.transaction.update({
+      where: { id: transacaoA.id },
+      data: { merchantId: merchantA.id },
     })
     const meta = await prisma.goal.create({
       data: { userId: userA, nome: 'Reserva', valorAlvo: 6_000_000, valorAtual: 100_000 },
@@ -97,6 +105,9 @@ describe('lib/db/userData (integração)', () => {
         tipo: 'DESPESA',
       },
     })
+    await prisma.merchant.create({
+      data: { userId: userB, merchantKey: 'uber', nomeExibicao: 'UBER *TRIP' },
+    })
   })
 
   afterAll(async () => {
@@ -112,6 +123,15 @@ describe('lib/db/userData (integração)', () => {
     expect(dados.transacoes).toHaveLength(1)
     expect(dados.transacoes[0]).toMatchObject({ descricao: 'Mercado', valor: 12_345 })
     expect(dados.metas[0].contributions).toHaveLength(1)
+  })
+
+  it('traz os merchants e o merchantId das transações', async () => {
+    const dados = await exportUserData(userA)
+
+    expect(dados.merchants).toEqual([
+      expect.objectContaining({ merchantKey: 'ifood', nomeExibicao: 'IFD*IFOOD' }),
+    ])
+    expect(dados.transacoes.some((t) => t.merchantId === dados.merchants[0].id)).toBe(true)
   })
 
   it('não vaza segredo de autenticação nenhum', async () => {
@@ -134,6 +154,8 @@ describe('lib/db/userData (integração)', () => {
 
     expect(JSON.stringify(dados)).not.toContain('Transação do B')
     expect(dados.contas.every((conta) => conta.nome !== 'Conta do B')).toBe(true)
+    expect(JSON.stringify(dados)).not.toContain('UBER *TRIP')
+    expect(dados.merchants.every((m) => m.merchantKey !== 'uber')).toBe(true)
   })
 
   it('devolve listas vazias para conta sem nada', async () => {
@@ -142,5 +164,6 @@ describe('lib/db/userData (integração)', () => {
     expect(dados.perfil).toBeNull()
     expect(dados.transacoes).toEqual([])
     expect(dados.metas).toEqual([])
+    expect(dados.merchants).toEqual([])
   })
 })

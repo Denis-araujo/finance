@@ -2,6 +2,12 @@ import type { LinhaImportada } from '@/lib/import/tipos'
 import type { RegraAplicavel } from '@/lib/import/categoryRules'
 import type { TransacaoExistente } from './dedupe'
 
+export interface FindOrCreateMerchantInput {
+  userId: string
+  merchantKey: string
+  nomeExibicao: string
+}
+
 export interface FindOrCreateInstallmentInput {
   userId: string
   creditCardId: string
@@ -28,6 +34,8 @@ export type LinhaParaGravar = LinhaImportada & {
   categoryId: string | null
   /** Preenchido só quando a linha é parcela de uma compra parcelada. */
   installmentId?: string | null
+  /** Null quando a descrição não rende uma chave de merchant utilizável. */
+  merchantId?: string | null
 }
 
 /** Funções de I/O injetadas pelo chamador — mantém o pipeline puro. */
@@ -40,6 +48,7 @@ export type Porta = {
   ) => Promise<TransacaoExistente[]>
   listUserRules: (userId: string) => Promise<(RegraAplicavel & { tipoCategoria: string })[]>
   findOrCreateInstallment: (input: FindOrCreateInstallmentInput) => Promise<string>
+  findOrCreateMerchant: (input: FindOrCreateMerchantInput) => Promise<string>
 }
 
 export type ContextoIngestao = {
