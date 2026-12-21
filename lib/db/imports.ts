@@ -1,5 +1,5 @@
 import type { Import, Prisma } from '@prisma/client'
-import type { LinhaImportada } from '@/lib/import/tipos'
+import type { DestinoImportacao, LinhaParaGravar } from '@/lib/ingest/types'
 import { prisma } from './client'
 
 const INCLUDE = {
@@ -10,20 +10,6 @@ const INCLUDE = {
 } satisfies Prisma.ImportInclude
 
 export type ImportComLinhas = Prisma.ImportGetPayload<{ include: typeof INCLUDE }>
-
-/**
- * Modela o XOR conta/cartão no nível de tipo: só é possível construir um
- * destino com um dos dois, o que evita depender só da CHECK do banco.
- */
-export type DestinoImportacao =
-  | { accountId: string; creditCardId?: undefined }
-  | { accountId?: undefined; creditCardId: string }
-
-export type LinhaParaGravar = LinhaImportada & {
-  categoryId: string | null
-  /** Preenchido só quando a linha é parcela de uma compra parcelada. */
-  installmentId?: string | null
-}
 
 interface CriarImportInput {
   userId: string

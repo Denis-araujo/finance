@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { chaveDuplicata, filtrarDuplicatas, intervaloDeDatas } from './dedupe'
-import type { LinhaImportada } from './tipos'
+import type { LinhaImportada } from '../import/tipos'
 
 function linha(overrides: Partial<LinhaImportada> = {}): LinhaImportada {
   return {
