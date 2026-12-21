@@ -48,7 +48,7 @@ Entradas que o spec implica e que uma pessoa real vai encontrar; cada uma tem te
 **Interfaces:**
 - Produces: `export function normalizeMerchantKey(descricao: string): string | null` em `lib/ingest/normalization.ts`.
 
-- [ ] **Step 1: Escrever `lib/ingest/normalization.test.ts`**
+- [x] **Step 1: Escrever `lib/ingest/normalization.test.ts`**
 
 ```ts
 import { describe, it, expect } from 'vitest'
@@ -107,21 +107,21 @@ describe('normalizeMerchantKey', () => {
 })
 ```
 
-- [ ] **Step 2: Rodar e confirmar que falha**
+- [x] **Step 2: Rodar e confirmar que falha**
 
 Run: `npx vitest run lib/ingest/normalization.test.ts`
 Expected: FAIL — `Cannot find module './normalization'`.
 
-- [ ] **Step 3: Implementar `normalizeMerchantKey(descricao: string): string | null` em `lib/ingest/normalization.ts`**
+- [x] **Step 3: Implementar `normalizeMerchantKey(descricao: string): string | null` em `lib/ingest/normalization.ts`**
 
 Segue os 8 passos do spec §5.2, nessa ordem, com três constantes exportáveis só dentro do módulo: prefixos de operação (os 8 do passo 1, comparados sem diferenciar caixa e acento), prefixos de adquirente (a lista fechada das Global Constraints) e as 27 UFs (`AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO`). O passo 2 (manter só o primeiro segmento antes de ` - `) só roda quando o prefixo removido no passo 1 é de Pix/transferência. Comentário no topo do arquivo apontando para spec §5.2 e §6.
 
-- [ ] **Step 4: Rodar e confirmar que passa**
+- [x] **Step 4: Rodar e confirmar que passa**
 
 Run: `npx vitest run lib/ingest/normalization.test.ts`
 Expected: PASS, todos os casos.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/ingest/normalization.ts lib/ingest/normalization.test.ts
@@ -146,16 +146,16 @@ git commit -m "feat: adiciona normalizeMerchantKey em lib/ingest/normalization.t
   ```
   `FindOrCreateMerchantInput` é declarado em `lib/ingest/types.ts` (mesmo padrão de `FindOrCreateInstallmentInput`, evita o ciclo `lib/db`↔`lib/ingest`) e importado por `lib/db/merchants.ts`.
 
-- [ ] **Step 1: Alterar `prisma/schema.prisma` conforme spec §5.1, literalmente** (unique `[userId, merchantKey]`, `onDelete: Cascade` a partir de `User`, `onDelete: SetNull` em `Transaction.merchant`).
+- [x] **Step 1: Alterar `prisma/schema.prisma` conforme spec §5.1, literalmente** (unique `[userId, merchantKey]`, `onDelete: Cascade` a partir de `User`, `onDelete: SetNull` em `Transaction.merchant`).
 
-- [ ] **Step 2: Gerar e aplicar a migration nos dois bancos**
+- [x] **Step 2: Gerar e aplicar a migration nos dois bancos**
 
 Run: `npx prisma migrate dev --name merchant` e depois `DATABASE_URL="postgresql://echo:echo_local@localhost:5432/echo_test?schema=public" npx prisma migrate deploy`
 Expected: `migration.sql` contém só `CREATE TABLE "Merchant"`, `ALTER TABLE "Transaction" ADD COLUMN "merchantId"`, índices e FKs — nenhum `DROP`/`ALTER COLUMN`. Abra o arquivo e confira.
 
-- [ ] **Step 3: Declarar `FindOrCreateMerchantInput` em `lib/ingest/types.ts`** (só o tipo; a porta entra na Task 3).
+- [x] **Step 3: Declarar `FindOrCreateMerchantInput` em `lib/ingest/types.ts`** (só o tipo; a porta entra na Task 3).
 
-- [ ] **Step 4: Escrever `lib/db/merchants.test.ts`** no padrão de `lib/db/installments.test.ts` (PrismaClient próprio com `PrismaPg` no `echo_test`, dois usuários em `beforeAll`, `deleteMany` em `afterAll`):
+- [x] **Step 4: Escrever `lib/db/merchants.test.ts`** no padrão de `lib/db/installments.test.ts` (PrismaClient próprio com `PrismaPg` no `echo_test`, dois usuários em `beforeAll`, `deleteMany` em `afterAll`):
 
 ```ts
 it('cria o merchant e devolve o id', async () => {
@@ -192,19 +192,19 @@ it('apagar o usuário apaga os merchants dele', async () => {
 })
 ```
 
-- [ ] **Step 5: Rodar e confirmar que falha**
+- [x] **Step 5: Rodar e confirmar que falha**
 
 Run: `npx vitest run lib/db/merchants.test.ts`
 Expected: FAIL — `Cannot find module './merchants'`.
 
-- [ ] **Step 6: Implementar `findOrCreateMerchant` em `lib/db/merchants.ts`** com `prisma.merchant.upsert({ where: { userId_merchantKey: … }, update: {}, create: … })`; se o teste de concorrência acusar `P2002`, capturar só esse código e devolver o `findUniqueOrThrow` (spec §5.3, §8).
+- [x] **Step 6: Implementar `findOrCreateMerchant` em `lib/db/merchants.ts`** com `prisma.merchant.upsert({ where: { userId_merchantKey: … }, update: {}, create: … })`; se o teste de concorrência acusar `P2002`, capturar só esse código e devolver o `findUniqueOrThrow` (spec §5.3, §8).
 
-- [ ] **Step 7: Rodar e confirmar que passa; typecheck**
+- [x] **Step 7: Rodar e confirmar que passa; typecheck**
 
 Run: `npx vitest run lib/db/merchants.test.ts && npm run typecheck`
 Expected: PASS; typecheck sem erros.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add prisma/schema.prisma prisma/migrations lib/ingest/types.ts lib/db/merchants.ts lib/db/merchants.test.ts
@@ -229,9 +229,9 @@ git commit -m "feat: adiciona o modelo Merchant e findOrCreateMerchant"
   - `Porta.findOrCreateMerchant: (input: FindOrCreateMerchantInput) => Promise<string>`
   - `LinhaParaGravar.merchantId?: string | null`
 
-- [ ] **Step 1: Adicionar a porta e o campo em `lib/ingest/types.ts`; adicionar `findOrCreateMerchant: vi.fn().mockResolvedValue('merchant-fake-id')` em `fakePortas`.**
+- [x] **Step 1: Adicionar a porta e o campo em `lib/ingest/types.ts`; adicionar `findOrCreateMerchant: vi.fn().mockResolvedValue('merchant-fake-id')` em `fakePortas`.**
 
-- [ ] **Step 2: Escrever os testes novos em `lib/ingest/pipeline.test.ts`**
+- [x] **Step 2: Escrever os testes novos em `lib/ingest/pipeline.test.ts`**
 
 ```ts
 const extrato = { userId: 'user-1', destino: { accountId: 'conta-1' }, tipoImportacao: 'extrato' } as const
@@ -304,23 +304,23 @@ it('erro da porta de merchant propaga', async () => {
 })
 ```
 
-- [ ] **Step 3: Rodar e confirmar que os testes novos falham**
+- [x] **Step 3: Rodar e confirmar que os testes novos falham**
 
 Run: `npx vitest run lib/ingest/pipeline.test.ts`
 Expected: FAIL nos testes novos (`merchantId` indefinido / porta não chamada); os antigos passam.
 
-- [ ] **Step 4: Implementar no loop de `novas` em `lib/ingest/pipeline.ts`** conforme spec §5.4: `normalizeMerchantKey(linha.descricao)`; `null` → `merchantId: null`; senão consulta um `Map<string, string>` local à chamada e só chama `portas.findOrCreateMerchant({ userId, merchantKey, nomeExibicao: linha.descricao })` na primeira vez. Sequencial, sem `try/catch`. Atualizar o doc comment da função para citar a resolução de merchant.
+- [x] **Step 4: Implementar no loop de `novas` em `lib/ingest/pipeline.ts`** conforme spec §5.4: `normalizeMerchantKey(linha.descricao)`; `null` → `merchantId: null`; senão consulta um `Map<string, string>` local à chamada e só chama `portas.findOrCreateMerchant({ userId, merchantKey, nomeExibicao: linha.descricao })` na primeira vez. Sequencial, sem `try/catch`. Atualizar o doc comment da função para citar a resolução de merchant.
 
-- [ ] **Step 5: Rodar e confirmar que passa**
+- [x] **Step 5: Rodar e confirmar que passa**
 
 Run: `npx vitest run lib/ingest/pipeline.test.ts`
 Expected: PASS, antigos e novos.
 
-- [ ] **Step 6: Ligar a porta em `route.ts` e gravar o campo em `createImportComLinhas`**
+- [x] **Step 6: Ligar a porta em `route.ts` e gravar o campo em `createImportComLinhas`**
 
 Em `route.ts`, importar `findOrCreateMerchant` de `@/lib/db/merchants` e adicioná-lo ao objeto `portas` (e ao comentário que lista o que o pipeline faz). Em `lib/db/imports.ts`, `merchantId: linha.merchantId ?? null` no `createMany`, ao lado de `installmentId`.
 
-- [ ] **Step 7: Teste de integração em `app/api/importacoes/upload/route.test.ts`**, no `describe` existente, no padrão dos testes de fatura que já estão lá:
+- [x] **Step 7: Teste de integração em `app/api/importacoes/upload/route.test.ts`**, no `describe` existente, no padrão dos testes de fatura que já estão lá:
 
 ```ts
 it('linhas importadas saem gravadas com merchantId, e a mesma loja aponta para o mesmo merchant', async () => {
@@ -335,12 +335,12 @@ it('linhas importadas saem gravadas com merchantId, e a mesma loja aponta para o
 })
 ```
 
-- [ ] **Step 8: Rodar integração, typecheck e a suíte inteira**
+- [x] **Step 8: Rodar integração, typecheck e a suíte inteira**
 
 Run: `npx vitest run app/api/importacoes/upload/route.test.ts && npm run typecheck && npm test`
 Expected: tudo PASS.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add lib/ingest app/api/importacoes/upload lib/db/imports.ts
@@ -359,7 +359,7 @@ git commit -m "feat: pipeline resolve o Merchant de cada linha e a importação 
 - Consumes: modelo `Merchant` (Task 2).
 - Produces: `DadosExportados` ganha `merchants: { id; merchantKey; nomeExibicao; criadoEm }[]` e cada item de `transacoes` ganha `merchantId`.
 
-- [ ] **Step 1: Escrever os testes em `lib/db/userData.test.ts`**: no fixture do `beforeAll`, criar um `Merchant` para o usuário e ligá-lo a uma transação existente.
+- [x] **Step 1: Escrever os testes em `lib/db/userData.test.ts`**: no fixture do `beforeAll`, criar um `Merchant` para o usuário e ligá-lo a uma transação existente.
 
 ```ts
 it('traz os merchants e o merchantId das transações', async () => {
@@ -373,19 +373,19 @@ it('traz os merchants e o merchantId das transações', async () => {
 
 E no teste existente `'devolve listas vazias para conta sem nada'`: `expect(dados.merchants).toEqual([])`. No teste `'não traz dado de outro usuário'`, garantir que o merchant do outro usuário não aparece.
 
-- [ ] **Step 2: Rodar e confirmar que falha**
+- [x] **Step 2: Rodar e confirmar que falha**
 
 Run: `npx vitest run lib/db/userData.test.ts`
 Expected: FAIL — `dados.merchants` indefinido.
 
-- [ ] **Step 3: Implementar**: `merchantId: true` no `select` de `transaction.findMany`; nova consulta `prisma.merchant.findMany({ where: { userId }, orderBy: { criadoEm: 'asc' }, select: { id, merchantKey, nomeExibicao, criadoEm } })` no `Promise.all`; chave `merchants` no objeto devolvido.
+- [x] **Step 3: Implementar**: `merchantId: true` no `select` de `transaction.findMany`; nova consulta `prisma.merchant.findMany({ where: { userId }, orderBy: { criadoEm: 'asc' }, select: { id, merchantKey, nomeExibicao, criadoEm } })` no `Promise.all`; chave `merchants` no objeto devolvido.
 
-- [ ] **Step 4: Rodar, typecheck e suíte**
+- [x] **Step 4: Rodar, typecheck e suíte**
 
 Run: `npx vitest run lib/db/userData.test.ts && npm run typecheck && npm test`
 Expected: PASS. Se algum teste de Configurações compara as chaves da exportação, ajustá-lo para incluir `merchants`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/db/userData.ts lib/db/userData.test.ts
@@ -396,17 +396,17 @@ git commit -m "feat: exportação de dados inclui os merchants"
 
 ### Task 5: Verificação final
 
-- [ ] **Step 1: Suíte completa, typecheck, lint**
+- [x] **Step 1: Suíte completa, typecheck, lint**
 
 Run: `npm run typecheck && npm run lint && npm test`
 Expected: tudo PASS.
 
-- [ ] **Step 2: E2E completo sem alterar nenhum spec**
+- [x] **Step 2: E2E completo sem alterar nenhum spec**
 
 Run: `npm run test:e2e`
 Expected: 27 passed (mesmo número de antes da fase). `git diff main -- e2e/` vazio.
 
-- [ ] **Step 3: Marcar os checkboxes deste plano e commitar**
+- [x] **Step 3: Marcar os checkboxes deste plano e commitar**
 
 ```bash
 git add docs/superpowers/plans/2026-12-21-pipeline-fase1-merchant.md
