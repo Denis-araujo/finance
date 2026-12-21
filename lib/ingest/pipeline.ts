@@ -18,7 +18,9 @@ type LinhaComRotulo = LinhaImportada & { installmentLabel: InstallmentLabel | nu
  *
  * Extraído na Fase 0 do roadmap de ingestão
  * (docs/superpowers/specs/2026-09-09-pipeline-enriquecimento-design.md).
- * Sem mudança de comportamento em relação ao route.ts anterior.
+ * A extração da Fase 0 não mudou comportamento em relação ao route.ts
+ * anterior. A Fase 1 acrescentou a resolução do Merchant, também sem mudar
+ * nada visível: resposta, dedupe e categorização seguem iguais.
  *
  * Não rejeita nem lança por lógica própria — nenhuma linha bem formada é
  * descartada, toda linha vira `linhasParaGravar` ou conta em `duplicadas` —,
@@ -74,8 +76,10 @@ export async function runIngestionPipeline(
   // `Installment` novo. Esperar cada chamada terminar antes da próxima
   // fecha essa corrida.
   //
-  // O mesmo vale para `findOrCreateMerchant`: o cache por chave, local a esta
-  // chamada, faz cada merchant bater na porta uma única vez por arquivo.
+  // `findOrCreateMerchant` é diferente: é atômico (unique composto
+  // `(userId, merchantKey)` + upsert), então não depende do loop sequencial.
+  // O cache por chave, local a esta chamada, só evita uma ida ao banco por
+  // linha: cada merchant bate na porta uma única vez por arquivo.
   const merchantsPorChave = new Map<string, string>()
   const linhasParaGravar: LinhaParaGravar[] = []
   for (const linha of novas) {

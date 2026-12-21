@@ -57,9 +57,19 @@ export function normalizeMerchantKey(descricao: string): string | null {
   // Passos 5 e 6: sem acento, minúsculas, só letras/dígitos separados por espaço.
   text = fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ')
 
-  // Passo 7: descarta tokens só de dígitos (dígitos colados em letras ficam).
-  const tokens = text.split(' ').filter((token) => token !== '' && !/^\p{N}+$/u.test(token))
+  // Passo 7: descarta número de pedido/terminal — token só de dígitos, com 4+
+  // dígitos e depois de ao menos um token com letra. Números curtos ou
+  // iniciais (`99 POP`, `BAR 28`, `Posto 7`) identificam o estabelecimento e ficam.
+  let sawLetterToken = false
+  const tokens: string[] = []
+  for (const token of text.split(' ')) {
+    if (token === '') continue
+    if (sawLetterToken && /^\p{N}{4,}$/u.test(token)) continue
+    if (/\p{L}/u.test(token)) sawLetterToken = true
+    tokens.push(token)
+  }
 
-  // Passo 8
-  return tokens.length > 0 ? tokens.join(' ') : null
+  // Passo 8: vazio ou sem nenhuma letra (`12345`, `99`) não identifica nada.
+  const key = tokens.join(' ')
+  return /\p{L}/u.test(key) ? key : null
 }

@@ -101,8 +101,8 @@ Pura, determinística, sem I/O. Recebe a descrição **já sem o sufixo de parce
 4. **Remover sufixo de cidade/UF** só no formato inequívoco: ` <UF>` no fim, onde `<UF>` é uma das 27 siglas, precedida de espaço. **Não** remover cidade por extenso nem cidade truncada (`RIO DE JAN`) — sem dado real, não há como distinguir de parte do nome da loja. Fica como pendência §6.
 5. **Remover acentos** (NFD + remover marcas combinantes), **lowercase**.
 6. **Trocar tudo que não for letra ou dígito por espaço**, colapsar espaços, `trim`.
-7. **Remover tokens só de dígitos** (ex.: número de pedido, `0423`), mas não dígitos colados em letras (`99food`, `7eleven` ficam).
-8. Se sobrou string vazia → `null`.
+7. **Remover número de pedido/terminal**: só o token que é todo de dígitos, tem **4 ou mais dígitos** e vem **depois** de ao menos um token com letra (ex.: `Supermercado 0423` → `supermercado`). Números curtos ou no início identificam o estabelecimento e ficam (`99 POP`, `BAR 28`, `Posto 7`, `1001 Noites`); dígitos colados em letras também ficam (`99food`, `7eleven`).
+8. Se o resultado for vazio **ou não tiver nenhuma letra** → `null` (`12345` e `99` sozinhos dão `null`).
 
 Exemplos que **devem** valer (vão para `normalization.test.ts`):
 
@@ -118,10 +118,16 @@ Exemplos que **devem** valer (vão para `normalization.test.ts`):
 | `Transferência enviada pelo Pix - Fulano de Tal - •••.123.456-•• - BANCO X (0001) Agência: 1 Conta: 2-3` | `fulano de tal` |
 | `NETFLIX.COM` | `netflix com` |
 | `Supermercado 0423` | `supermercado` |
+| `99 POP` | `99 pop` |
+| `99 TAXI` | `99 taxi` |
+| `1001 Noites` | `1001 noites` |
+| `Posto 7 SP` | `posto 7` |
+| `Pedido 123 Loja` | `pedido 123 loja` |
 | `***` | `null` |
 | `12345` | `null` |
+| `99` | `null` |
 
-Exemplos que **não** podem juntar (testes de anti-objetivo): `uber` ≠ `uber eats`; `ifood` ≠ `ifood mercado`.
+Exemplos que **não** podem juntar (testes de anti-objetivo): `uber` ≠ `uber eats`; `ifood` ≠ `ifood mercado`; `BAR 28` ≠ `BAR 34`.
 
 Os formatos acima são os **presumidos** do Nubank, sem export real para confirmar. Cada caso de teste com formato presumido leva o comentário `// formato presumido — confirmar com export real (ver spec Fase 1 §6)`.
 
@@ -171,6 +177,8 @@ Quando houver arquivos reais:
 1. Gerar uma versão anonimizada (nomes de pessoa em Pix e documentos trocados por fictícios; estabelecimentos comerciais mantidos) e commitá-la como fixture de `normalization.test.ts`.
 2. Confirmar ou corrigir cada caso marcado `formato presumido`.
 3. Avaliar cidade truncada no fim (`RIO DE JAN`, `SAO PAULO BR`) — hoje deliberadamente não tratada.
+4. Conferir o limite de 4 dígitos do passo 7 de §5.2 contra números reais de pedido/terminal (há números de pedido com menos de 4 dígitos? estabelecimentos com número de 4+ dígitos no nome?).
+5. A remoção de UF pode comer um sobrenome abreviado em nome de contraparte Pix (ex.: `Maria Ap` → `maria`). Desprezível hoje, mas vale checar com dado real.
 
 **Mudar a normalização depois muda chaves.** Linhas novas passam a criar/achar merchants com a chave nova; merchants antigos continuam válidos e ligados às suas transações. Isso é aceitável enquanto nada consome merchant (antes da Fase 3). **Por isso a calibração com dado real deve acontecer antes da Fase 3 entrar** — depois dela, chave mudando significa conhecimento aprendido ficando para trás.
 
