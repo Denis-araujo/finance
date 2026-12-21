@@ -37,7 +37,7 @@
 **Interfaces:**
 - Produces: `chaveDuplicata(t: TransacaoExistente): string`, `filtrarDuplicatas<T extends LinhaImportada>(linhas: T[], existentes: TransacaoExistente[]): { novas: T[]; duplicadas: number }`, `intervaloDeDatas<T extends LinhaImportada>(linhas: T[]): { de: Date; ate: Date } | null`, e o tipo `TransacaoExistente = { data: Date; valor: number; descricao: string }` — usados pela Task 3.
 
-- [ ] **Step 1: Criar `lib/ingest/dedupe.ts` com o mesmo conteúdo de `lib/import/dedupe.ts`**
+- [x] **Step 1: Criar `lib/ingest/dedupe.ts` com o mesmo conteúdo de `lib/import/dedupe.ts`**
 
 ```ts
 import type { LinhaImportada } from '../import/tipos'
@@ -113,7 +113,7 @@ export function intervaloDeDatas<T extends LinhaImportada = LinhaImportada>(
 
 Note: o caminho relativo do import muda de `'./tipos'` para `'../import/tipos'`, já que `LinhaImportada` continua morando em `lib/import/tipos.ts` (parsers não mudam de lugar).
 
-- [ ] **Step 2: Criar `lib/ingest/dedupe.test.ts` com o mesmo conteúdo de `lib/import/dedupe.test.ts`**
+- [x] **Step 2: Criar `lib/ingest/dedupe.test.ts` com o mesmo conteúdo de `lib/import/dedupe.test.ts`**
 
 ```ts
 import { describe, it, expect } from 'vitest'
@@ -205,18 +205,18 @@ describe('intervaloDeDatas', () => {
 })
 ```
 
-- [ ] **Step 3: Rodar o teste no novo caminho e confirmar que passa**
+- [x] **Step 3: Rodar o teste no novo caminho e confirmar que passa**
 
 Run: `npx vitest run lib/ingest/dedupe.test.ts`
 Expected: PASS (11 testes) — é uma cópia exata, deve passar de primeira.
 
-- [ ] **Step 4: Apagar os arquivos antigos**
+- [x] **Step 4: Apagar os arquivos antigos**
 
 ```bash
 rm lib/import/dedupe.ts lib/import/dedupe.test.ts
 ```
 
-- [ ] **Step 5: Atualizar o import em `route.ts`**
+- [x] **Step 5: Atualizar o import em `route.ts`**
 
 Em `app/api/importacoes/upload/route.ts:9`, troque:
 
@@ -230,12 +230,12 @@ por:
 import { filtrarDuplicatas, intervaloDeDatas } from '@/lib/ingest/dedupe'
 ```
 
-- [ ] **Step 6: Rodar typecheck e a suíte inteira**
+- [x] **Step 6: Rodar typecheck e a suíte inteira**
 
 Run: `npm run typecheck && npx vitest run`
 Expected: PASS, sem erro de módulo não encontrado (`@/lib/import/dedupe` não é mais referenciado em nenhum lugar).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add lib/ingest/dedupe.ts lib/ingest/dedupe.test.ts app/api/importacoes/upload/route.ts
@@ -261,7 +261,7 @@ Por que `DestinoImportacao` muda de arquivo: se `lib/ingest/types.ts` importasse
 
 Pela mesma razão, `FindOrCreateInstallmentInput` (usado pela assinatura de `findOrCreateInstallment` dentro de `Porta`) nasce declarado aqui, em `lib/ingest/types.ts`, em vez de importado de `lib/db/installments.ts`: `lib/ingest` não depende de `lib/db` em nenhuma direção — só `lib/db` importa de `lib/ingest`, nunca o contrário (regra da Fundação). `lib/db/installments.ts` passa a importar este tipo daqui.
 
-- [ ] **Step 1: Criar `lib/ingest/types.ts`**
+- [x] **Step 1: Criar `lib/ingest/types.ts`**
 
 ```ts
 import type { LinhaImportada } from '@/lib/import/tipos'
@@ -320,7 +320,7 @@ export type ResultadoIngestao = {
 }
 ```
 
-- [ ] **Step 2: Atualizar `lib/db/imports.ts` para importar os tipos em vez de declará-los**
+- [x] **Step 2: Atualizar `lib/db/imports.ts` para importar os tipos em vez de declará-los**
 
 Em `lib/db/imports.ts`, troque:
 
@@ -352,7 +352,7 @@ export type LinhaParaGravar = LinhaImportada & {
 }
 ```
 
-- [ ] **Step 3: Atualizar `lib/db/installments.ts` para importar `FindOrCreateInstallmentInput` em vez de declará-lo**
+- [x] **Step 3: Atualizar `lib/db/installments.ts` para importar `FindOrCreateInstallmentInput` em vez de declará-lo**
 
 Em `lib/db/installments.ts`, troque:
 
@@ -381,7 +381,7 @@ import { prisma } from './client'
 
 (o resto do arquivo não muda, só passa a referenciar o tipo importado.)
 
-- [ ] **Step 4: Atualizar o import em `route.ts`**
+- [x] **Step 4: Atualizar o import em `route.ts`**
 
 Em `app/api/importacoes/upload/route.ts:12-17`, troque:
 
@@ -403,17 +403,17 @@ import type { DestinoImportacao, LinhaParaGravar } from '@/lib/ingest/types'
 
 `LinhaParaGravar` continua importado aqui — `route.ts` ainda o usa (`const linhas: LinhaParaGravar[] = []`) até a Task 4 extrair esse trecho inteiro para o pipeline. O que muda nesta task é só a origem do tipo, de `lib/db/imports` para `lib/ingest/types` (fechando a mesma circularidade evitada para `DestinoImportacao`); a Task 4 remove esse import por completo quando reescreve o arquivo.
 
-- [ ] **Step 5: Rodar typecheck**
+- [x] **Step 5: Rodar typecheck**
 
 Run: `npm run typecheck`
 Expected: PASS. Se aparecer erro de tipo circular ou "cannot find module", confira o Step 1 (import de `./dedupe`, não `../import/dedupe`). Se aparecer `Cannot find name 'LinhaParaGravar'` em `route.ts`, confira o Step 4 — o import não pode ser removido nesta task, só re-apontado.
 
-- [ ] **Step 6: Rodar a suíte inteira**
+- [x] **Step 6: Rodar a suíte inteira**
 
 Run: `npx vitest run`
 Expected: PASS — nenhuma asserção de teste depende da localização destes tipos, só da forma dos dados.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add lib/ingest/types.ts lib/db/imports.ts lib/db/installments.ts app/api/importacoes/upload/route.ts
@@ -432,7 +432,7 @@ git commit -m "refactor: cria lib/ingest/types.ts, realoca DestinoImportacao e L
 - Consumes: `filtrarDuplicatas`, `intervaloDeDatas` de `./dedupe` (Task 1); `Porta`, `ContextoIngestao`, `ResultadoIngestao`, `LinhaParaGravar` de `./types` (Task 2); `parseInstallmentLabel`, `InstallmentLabel` de `@/lib/import/parcelamento`; `matchRuleDoTipo` de `@/lib/import/categoryRules`; `LinhaImportada` de `@/lib/import/tipos`.
 - Produces: `runIngestionPipeline(linhas: LinhaImportada[], contexto: ContextoIngestao, portas: Porta): Promise<ResultadoIngestao>` — consumido pela Task 4.
 
-- [ ] **Step 1: Escrever `lib/ingest/pipeline.test.ts` (falha esperada — `pipeline.ts` ainda não existe)**
+- [x] **Step 1: Escrever `lib/ingest/pipeline.test.ts` (falha esperada — `pipeline.ts` ainda não existe)**
 
 ```ts
 import { describe, it, expect, vi } from 'vitest'
@@ -565,12 +565,12 @@ describe('runIngestionPipeline', () => {
 })
 ```
 
-- [ ] **Step 2: Rodar o teste e confirmar que falha**
+- [x] **Step 2: Rodar o teste e confirmar que falha**
 
 Run: `npx vitest run lib/ingest/pipeline.test.ts`
 Expected: FAIL com erro de módulo não encontrado (`Cannot find module './pipeline'` ou equivalente) — `pipeline.ts` ainda não existe.
 
-- [ ] **Step 3: Implementar `lib/ingest/pipeline.ts`**
+- [x] **Step 3: Implementar `lib/ingest/pipeline.ts`**
 
 ```ts
 import { parseInstallmentLabel, type InstallmentLabel } from '@/lib/import/parcelamento'
@@ -672,17 +672,17 @@ export async function runIngestionPipeline(
 }
 ```
 
-- [ ] **Step 4: Rodar o teste e confirmar que passa**
+- [x] **Step 4: Rodar o teste e confirmar que passa**
 
 Run: `npx vitest run lib/ingest/pipeline.test.ts`
 Expected: PASS (6 testes).
 
-- [ ] **Step 5: Rodar typecheck e a suíte inteira**
+- [x] **Step 5: Rodar typecheck e a suíte inteira**
 
 Run: `npm run typecheck && npx vitest run`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add lib/ingest/pipeline.ts lib/ingest/pipeline.test.ts
@@ -702,7 +702,7 @@ git commit -m "feat: implementa runIngestionPipeline em lib/ingest/pipeline.ts"
 
 **Antes de mexer neste arquivo:** leia o guia de Route Handlers em `node_modules/next/dist/docs/` (exigência do `AGENTS.md` do projeto — esta versão do Next pode ter mudado a API em relação ao que já foi visto).
 
-- [ ] **Step 1: Substituir todo o conteúdo de `app/api/importacoes/upload/route.ts`**
+- [x] **Step 1: Substituir todo o conteúdo de `app/api/importacoes/upload/route.ts`**
 
 ```ts
 import { NextResponse } from 'next/server'
@@ -858,24 +858,24 @@ export async function POST(request: Request) {
 }
 ```
 
-- [ ] **Step 2: Rodar o teste de integração do endpoint**
+- [x] **Step 2: Rodar o teste de integração do endpoint**
 
 Requer Postgres local: `docker compose up -d` (se ainda não estiver rodando) e o banco `echo_test` migrado — ver README, seção "Testes end-to-end".
 
 Run: `npx vitest run app/api/importacoes/upload/route.test.ts`
 Expected: PASS (4 testes) — mesmo comportamento de antes, exercitado através do adaptador novo.
 
-- [ ] **Step 3: Rodar typecheck e a suíte inteira**
+- [x] **Step 3: Rodar typecheck e a suíte inteira**
 
 Run: `npm run typecheck && npx vitest run`
 Expected: PASS.
 
-- [ ] **Step 4: Rodar o E2E de importação**
+- [x] **Step 4: Rodar o E2E de importação**
 
 Run: `npm run test:e2e -- importacao`
 Expected: PASS. Confirma o fluxo ponta a ponta (upload → revisão → confirmação) através do navegador, sem nenhuma mudança de UX.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/api/importacoes/upload/route.ts
