@@ -29,6 +29,7 @@ model User {
   goals          Goal[]
   categoryRules  CategoryRule[]
   imports        Import[]
+  merchants      Merchant[]
 }
 
 /// Conta de provedor OAuth. Nome distinto de `Account` (conta bancária)
@@ -211,6 +212,7 @@ model Transaction {
   categoryId    String?
   installmentId String?
   importId      String?
+  merchantId    String?
   /// Une as duas pontas de uma transferência. Ver decisão 5 da spec.
   transferId    String?
   criadoEm      DateTime        @default(now())
@@ -221,12 +223,28 @@ model Transaction {
   category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   installment Installment? @relation(fields: [installmentId], references: [id], onDelete: Cascade)
   import      Import?      @relation(fields: [importId], references: [id], onDelete: SetNull)
+  merchant    Merchant?    @relation(fields: [merchantId], references: [id], onDelete: SetNull)
 
   @@index([userId, data])
   @@index([accountId])
   @@index([creditCardId])
   @@index([categoryId])
   @@index([transferId])
+  @@index([merchantId])
+}
+
+/// Estabelecimento canônico do usuário; agrupa transações de mesma `merchantKey`.
+model Merchant {
+  id           String   @id @default(cuid())
+  userId       String
+  merchantKey  String   // saída de normalizeMerchantKey
+  nomeExibicao String   // descrição (pós-limpeza de parcela) da primeira linha que criou o merchant
+  criadoEm     DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([userId, merchantKey])
 }
 
 model Installment {

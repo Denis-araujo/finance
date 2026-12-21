@@ -84,6 +84,7 @@ function transacao(overrides: Partial<TransacaoComRelacoes> = {}): TransacaoComR
     categoryId: cat.id,
     installmentId: null,
     importId: null,
+    merchantId: null,
     transferId: null,
     criadoEm: new Date('2026-07-25'),
     category: cat,

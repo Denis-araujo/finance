@@ -2,6 +2,12 @@ import type { LinhaImportada } from '@/lib/import/tipos'
 import type { RegraAplicavel } from '@/lib/import/categoryRules'
 import type { TransacaoExistente } from './dedupe'
 
+export interface FindOrCreateMerchantInput {
+  userId: string
+  merchantKey: string
+  nomeExibicao: string
+}
+
 export interface FindOrCreateInstallmentInput {
   userId: string
   creditCardId: string
