@@ -6,6 +6,7 @@ import { parseNubankExtrato } from '@/lib/import/nubankExtrato'
 import { parseNubankFatura } from '@/lib/import/nubankFatura'
 import { listCategoryRules } from '@/lib/db/categoryRules'
 import { findOrCreateInstallment } from '@/lib/db/installments'
+import { findOrCreateMerchant } from '@/lib/db/merchants'
 import { buscarExistentesNoPeriodo, createImportComLinhas } from '@/lib/db/imports'
 import { runIngestionPipeline } from '@/lib/ingest/pipeline'
 import type { DestinoImportacao, Porta } from '@/lib/ingest/types'
@@ -36,6 +37,7 @@ const portas: Porta = {
   buscarExistentesNoPeriodo,
   listUserRules,
   findOrCreateInstallment,
+  findOrCreateMerchant,
 }
 
 /**
@@ -49,8 +51,8 @@ const portas: Porta = {
  *
  * O adaptador cuida só do que é HTTP/sessão: autenticação, leitura do
  * formulário, checagem de posse e a chamada ao parser. O resto —
- * normalização de parcelamento, dedupe, categorização e resolução de
- * parcela — mora em `runIngestionPipeline` (lib/ingest/), puro e testável
+ * normalização de parcelamento, dedupe, categorização, resolução de
+ * parcela e resolução de Merchant — mora em `runIngestionPipeline` (lib/ingest/), puro e testável
  * sem subir este handler.
  */
 export async function POST(request: Request) {
